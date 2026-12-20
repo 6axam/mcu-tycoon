@@ -33,8 +33,7 @@ for abi in arm64-v8a armeabi-v7a x86_64 x86; do
     unzip -qj "$(gdx "$dep" "-natives-$abi.jar")" '*.so' -d "$target"
   done
 done
-cp garage.png office.png OFL.txt russo.ttf "$tmp/assets/"
-cp -r android/icons "$tmp/assets/"
+cp OFL.txt russo.ttf "$tmp/assets/"
 cat android/compat.js sim.js company.js market.js design.js lab.js game.js > "$tmp/assets/tycoon.js"
 aapt2 compile --dir android/res -o "$tmp/resources.zip"
 aapt2 link -I "$jar" --manifest android/AndroidManifest.xml -A "$tmp/assets" -o "$tmp/game.apk" "$tmp/resources.zip"

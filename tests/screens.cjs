@@ -17,7 +17,22 @@ function press(button, value = button?.v) {
 function gameState() {
   return JSON.parse(vm.runInContext('JSON.stringify(s)', ctx));
 }
-const control = (frame, a) => cells(frame).find((cell) => cell.a === a);
+const control = (frame, a, value) =>
+  cells(frame).find((cell) => cell.a === a && (value === undefined || cell.v === String(value)));
+const navTargets = ['home', 'design', 'factory', 'research', 'lab', 'market', 'shop', 'forum', 'company'];
+const navControl = (frame, target) => frame.nav.find((button) => button.v === target);
+function checkFrame(frame, target) {
+  assert.equal(frame.page, target);
+  assert.ok(Array.isArray(frame.rows) && frame.rows.length, target);
+  assert.ok(Array.isArray(frame.hud) && frame.hud.length, target);
+  assert.equal(typeof frame.message, 'string', target);
+  assert.equal(typeof frame.reset, 'boolean', target);
+  assert.ok(Number.isFinite(frame.speed), target);
+  assert.deepEqual(frame.nav.map((button) => button.v).sort(), [...navTargets].sort(), target);
+  assert.ok(frame.nav.every((button) => button.a === 'go' && button.t), target);
+  assert.deepEqual(frame.nav.filter((button) => button.on).map((button) => button.v), [target]);
+  return frame;
+}
 function front(frame, kind, hasSave) {
   assert.equal(frame.page, 'front');
   assert.equal(frame.front.kind, kind);
@@ -44,9 +59,17 @@ for (const i of [4, 2, 1, 3, 0]) {
     i,
   );
 }
-const home = action('start');
-assert.equal(home.page, 'home');
+const home = checkFrame(action('start'), 'home');
 assert.deepEqual(home.sales, []);
+const navStart = gameState();
+let navigated = home;
+for (const target of navTargets) {
+  navigated = checkFrame(press(navControl(navigated, target)), target);
+  const state = gameState();
+  assert.equal(state.name, navStart.name, target);
+  assert.equal(state.day, navStart.day, target);
+  assert.equal(state.cash, navStart.cash, target);
+}
 const stationTargets = ['design', 'lab', 'factory', 'research', 'market', 'company'];
 assert.deepEqual(home.workshop?.stations.map((station) => station.v), stationTargets);
 for (const [i, target] of stationTargets.entries()) {
@@ -188,9 +211,20 @@ assert.equal(continued.hud[0].t, 'Orion');
 assert.equal(continued.sales.length, 1);
 assert.equal(continued.sales[0].units, 0);
 
-action('go', 'factory');
-action('qty', '1000');
-action('order', saved.products[0].id);
+let factory = checkFrame(press(navControl(continued, 'factory')), 'factory');
+const raisedPrice = Number((changedPrice + 0.25).toFixed(2));
+factory = checkFrame(press(control(factory, 'price', saved.products[0].id + ',0.25')), 'factory');
+assert.equal(gameState().products[0].price, raisedPrice);
+factory = checkFrame(press(control(factory, 'price', saved.products[0].id + ',-0.25')), 'factory');
+assert.equal(gameState().products[0].price, changedPrice);
+factory = checkFrame(press(control(factory, 'fab', 1)), 'factory');
+assert.equal(gameState().fab, 1);
+assert.equal(control(factory, 'fab', 1).on, true);
+factory = checkFrame(press(control(factory, 'fab', 0)), 'factory');
+factory = checkFrame(press(control(factory, 'qty', '1000')), 'factory');
+assert.equal(gameState().qty, 1000);
+assert.equal(control(factory, 'qty', '1000').on, true);
+checkFrame(press(control(factory, 'order', saved.products[0].id)), 'factory');
 const queued = gameState();
 const deliveryDay = queued.queue[0]?.end;
 assert.ok(deliveryDay > queued.day, 'expected a delivery on the production queue');
@@ -204,7 +238,30 @@ assert.equal(report.stock, product.stock);
 assert.equal(report.units, product.sold);
 assert.ok(report.units > 0);
 assert.ok(report.points.every(Number.isFinite) && report.points.some((n) => n > 0));
-assert.equal(press(report).page, 'market');
+let market = checkFrame(press(report), 'market');
+const segment = cells(market).find((button) => button.a === 'm-segment' && !button.on);
+market = checkFrame(press(segment), 'market');
+assert.equal(gameState().market.segment, Number(segment.v));
+assert.equal(control(market, 'm-segment', segment.v).on, true);
+const historyBefore = Boolean(gameState().market.showHistory);
+market = checkFrame(press(control(market, 'm-history')), 'market');
+assert.equal(gameState().market.showHistory, !historyBefore);
+assert.equal(control(market, 'm-history').on, !historyBefore);
+
+let lab = checkFrame(press(navControl(market, 'lab')), 'lab');
+lab = checkFrame(press(control(lab, 'l-tab', 'board')), 'lab');
+lab = checkFrame(press(control(lab, 'l-route', 2)), 'lab');
+assert.equal(gameState().products[0].lab.draft.route, 2);
+assert.equal(control(lab, 'l-route', 2).on, true);
+lab = checkFrame(press(control(lab, 'l-tab', 'sdk')), 'lab');
+const sdkInput = control(lab, 'l-code');
+assert.ok(sdkInput.edit);
+const sdkCode = 'void main(void) {\n  gpio_mode(0, OUTPUT);\n  gpio_toggle(0);\n}';
+lab = checkFrame(press(sdkInput, sdkCode), 'lab');
+assert.equal(gameState().products[0].lab.code, sdkCode);
+assert.equal(control(lab, 'l-code').v, sdkCode);
+lab = checkFrame(press(control(lab, 'l-check')), 'lab');
+assert.ok(lab.rows.some((row) => row.note?.includes('Проверка пройдена')));
 
 const science = action('go', 'research').science;
 assert.equal(science.rp, Math.floor(gameState().rp));
@@ -216,4 +273,4 @@ assert.ok(firstMemoryCard?.title && firstMemoryCard.meta);
 assert.ok(press(firstMemoryCard.action).science.active);
 assert.equal(gameState().research.id, 'memory1');
 front(press(control(action('go', 'menu'), 'front')), 'main', true);
-console.log('Front, save reload, workshop, MCU creator, prices, real sales and science passed');
+console.log('Front, save reload, navigation, workshop, MCU creator, factory, market, lab, sales and science passed');
