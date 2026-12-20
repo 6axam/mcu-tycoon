@@ -1,0 +1,14 @@
+/* Android 11's original WebView predates inset, flex gap and :is(). */
+#world,.sun,.beacons{top:0;left:0;right:0;bottom:0}
+.home #world{top:var(--top);bottom:var(--bottom)}
+@supports not (inset:0) {
+ .brand{-webkit-text-stroke:0}
+ .logos button+button,.row>*+*,.de-nav button+button,.de-btns button+button,.de-tree button+button{margin-left:5px}
+ .row>*,.de-fields label,.de-tree button{margin-bottom:6px}
+ .de-fields label,.de-stats span{margin-right:6px}
+ #hud .stat,.stat .ico,.quest .ico,.tag .ico{margin-right:5px}
+ #nav .ico{margin-bottom:4px}
+ .title #view,.over #view{align-items:center}
+}
+body[data-page=design].inside,body[data-page=lab].inside{grid-template-rows:var(--top) minmax(0,1fr)}
+body[data-page=design] #nav,body[data-page=lab] #nav{display:none}

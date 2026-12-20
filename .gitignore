@@ -1,0 +1,11 @@
+*.apk
+*.idsig
+*.zip
+MCU-Tycoon.html
+*.p12
+*.jks
+*.keystore
+.env*
+local.properties
+node_modules/
+__pycache__/
