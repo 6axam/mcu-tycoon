@@ -45,7 +45,8 @@ const Market = (() => {
     const cost = budget * (i === 6 ? 0.24 : 0.34) * (1 + 0.025 * Math.min(gen, 24));
     const spec = { gpio: 14, pwm: 2, adc: 2, can: false, bt: false, wifi: false };
     if (feature === 'wireless') spec.zigbee = true;
-    else if (feature !== 'board') spec[feature] = ['gpio', 'pwm', 'adc'].includes(feature) ? 16 : true;
+    else if (feature !== 'board')
+      spec[feature] = ['gpio', 'pwm', 'adc'].includes(feature) ? 16 : true;
     return {
       name: makers[i][1] + '-' + String(100 + gen * 20 + i),
       release: day,
@@ -180,7 +181,16 @@ const Market = (() => {
     const e = m.seen[p.id];
     if (p.sold >= 650 && !e.board) {
       e.board = true;
-      listing(s, 'Сторонняя плата', 'MiniKit · ' + p.name, 'Lotus Boards', p.price + 4, 0.92, 2, p.id);
+      listing(
+        s,
+        'Сторонняя плата',
+        'MiniKit · ' + p.name,
+        'Lotus Boards',
+        p.price + 4,
+        0.92,
+        2,
+        p.id,
+      );
       listing(s, 'Модуль', 'CoreModule · ' + p.name, 'Pearl Modules', p.price + 2, 0.88, 3, p.id);
       post(
         s,
@@ -192,7 +202,16 @@ const Market = (() => {
     }
     if (p.sold >= 1500 && !e.clone) {
       e.clone = true;
-      listing(s, 'Дешёвый аналог', 'HY Basic · ' + p.name, makers[2][0], p.price * 0.69, 0.76, 4, p.id);
+      listing(
+        s,
+        'Дешёвый аналог',
+        'HY Basic · ' + p.name,
+        makers[2][0],
+        p.price * 0.69,
+        0.76,
+        4,
+        p.id,
+      );
       listing(
         s,
         'Совместимый клон',
@@ -247,9 +266,11 @@ const Market = (() => {
       const target = alternatives.length
         ? Math.min(segments[i][2], ...alternatives.map((q) => q.price * 1.07))
         : segments[i][2] * (p.stock < 300 ? 1.03 : 0.94);
-      p.price = +cap(0.55 * p.price + 0.45 * target, p.stats.cost * 1.09, segments[i][2] * 1.4).toFixed(
-        2,
-      );
+      p.price = +cap(
+        0.55 * p.price + 0.45 * target,
+        p.stats.cost * 1.09,
+        segments[i][2] * 1.4,
+      ).toFixed(2);
       r.next = s.day + 8 + i;
     }
     // Competitors finance inventory in advance and wait for their foundry.
@@ -314,12 +335,16 @@ const Market = (() => {
       ],
       [
         'Проекты',
-        'Собрал контроллер освещения на ' + p.name + '. Задействовал GPIO, исходники схемы выложил.',
+        'Собрал контроллер освещения на ' +
+          p.name +
+          '. Задействовал GPIO, исходники схемы выложил.',
       ],
       [
         'Поддержка',
         p.docs < 3
-          ? 'Для ' + p.name + ' нужен пример запуска с нуля. Пока приходится разбирать регистры вручную.'
+          ? 'Для ' +
+            p.name +
+            ' нужен пример запуска с нуля. Пока приходится разбирать регистры вручную.'
           : 'У ' + p.name + ' понятные примеры запуска. Рекомендую учебной группе.',
       ],
       [
@@ -331,7 +356,9 @@ const Market = (() => {
       [
         'Поддержка',
         !p.spec.can
-          ? 'Добавите CAN в следующую ревизию ' + p.name + '? Хотим подключить датчики по общей шине.'
+          ? 'Добавите CAN в следующую ревизию ' +
+            p.name +
+            '? Хотим подключить датчики по общей шине.'
           : 'Нужна схема подключения CAN на ' + p.name + '. Можете добавить её в руководство?',
       ],
       [
@@ -343,7 +370,11 @@ const Market = (() => {
     ];
     const [channel, message] = variants[(e.threads || 0) % variants.length];
     e.threads = (e.threads || 0) + 1;
-    e.forum = cap(e.forum + (problems.length && channel === 'Поддержка' ? -0.025 : 0.012), -0.25, 0.3);
+    e.forum = cap(
+      e.forum + (problems.length && channel === 'Поддержка' ? -0.025 : 0.012),
+      -0.25,
+      0.3,
+    );
     post(s, channel, author, message, p.id);
   }
   function tick(s) {
@@ -367,7 +398,9 @@ const Market = (() => {
         who: 0,
         rep: s.rep,
         community:
-          (1 + e.forum + (e.board ? 0.14 : 0)) * boost * (1 - 0.035 * Math.min(5, issues(p).length)),
+          (1 + e.forum + (e.board ? 0.14 : 0)) *
+          boost *
+          (1 - 0.035 * Math.min(5, issues(p).length)),
       });
     });
     const totals = Array(9).fill(0),
@@ -378,7 +411,8 @@ const Market = (() => {
       const i = (start + offset) % 8;
       const weights = offers.map((o) =>
         o.p.stock > 0
-          ? appeal(o.p, o.rep, i, s.day, o.community) * cap(o.p.stock / (m.demand[i] * 0.4), 0.45, 1)
+          ? appeal(o.p, o.rep, i, s.day, o.community) *
+            cap(o.p.stock / (m.demand[i] * 0.4), 0.45, 1)
           : 0,
       );
       const clones = offers.map((o, j) =>
@@ -434,233 +468,186 @@ const Market = (() => {
     if (products.length && s.day % 4 === 0)
       discussion(s, products[Math.floor(s.day / 4) % products.length]);
   }
-  function chart(history, read, label, format, color) {
+  function chart(history, read, label, format) {
     const values = history.map(read).filter(Number.isFinite);
-    if (!values.length) return '<p class="muted">' + label + ' · ожидаются первые данные</p>';
-    const min = Math.min(...values),
-      max = Math.max(...values),
-      span = max - min;
-    const points = values.map(
-      (v, i) =>
-        (4 + (292 * i) / Math.max(1, values.length - 1)).toFixed(1) +
-        ',' +
-        (span ? 64 - (58 * (v - min)) / span : 35).toFixed(1),
-    );
-    return (
-      '<figure style="margin:12px 0"><figcaption>' +
-      label +
-      ' <strong>' +
-      format(values.at(-1)) +
-      '</strong></figcaption><svg role="img" aria-label="' +
-      label +
-      '" viewBox="0 0 300 70" preserveAspectRatio="none" style="display:block;width:100%;height:70px"><path d="M0 66H300" fill="none" stroke="currentColor" opacity=".18"/><polyline points="' +
-      points.join(' ') +
-      '" fill="none" stroke="' +
-      color +
-      '" stroke-width="2.5" vector-effect="non-scaling-stroke"/><circle cx="' +
-      points.at(-1).split(',')[0] +
-      '" cy="' +
-      points.at(-1).split(',')[1] +
-      '" r="3" fill="' +
-      color +
-      '"/></svg><small class="muted">Диапазон ' +
-      format(min) +
-      ' – ' +
-      format(max) +
-      ' · ' +
-      values.length +
-      ' дн.</small></figure>'
+    if (!values.length) {
+      row(label, 'Ожидаются первые данные');
+      return;
+    }
+    row(label, format(values[values.length - 1]));
+    if (typeof plot === 'function') plot(values);
+    note(
+      'Диапазон ' +
+        format(Math.min(...values)) +
+        ' – ' +
+        format(Math.max(...values)) +
+        ' · ' +
+        values.length +
+        ' дн.',
     );
   }
+  function filterRows(labels, key, selected, byIndex, columns) {
+    for (let start = 0; start < labels.length; start += columns) {
+      row(
+        ...labels.slice(start, start + columns).map((label, j) => {
+          const arg = byIndex ? start + j : label;
+          return b(label, key, arg, arg === selected);
+        }),
+      );
+    }
+  }
   function marketView(s) {
-    const m = s.market,
-      i = m.segment,
-      [title, , budget, , , , focus] = segments[i],
-      slice = m.bySegment?.[i] || m.shares.map(() => 0),
-      sum = slice.reduce((a, b) => a + b, 0);
+    const m = s.market;
+    const i = m.segment;
+    const [segment, , budget, , , , focus] = segments[i];
+    const slice = m.bySegment?.[i] || m.shares.map(() => 0);
+    const total = slice.reduce((a, v) => a + v, 0);
+    title('Рынок микроконтроллеров');
+    filterRows(
+      segments.map((x) => x[0]),
+      'm-segment',
+      i,
+      true,
+      2,
+    );
+    title(segment);
+    note(focus + ' · бюджет ' + price(budget) + '/шт. · спрос ' + m.demand[i] + ' шт./день');
+    const companies = [s.name, ...makers.map((x) => x[0])];
+    slice
+      .map((count, idx) => ({ count, idx }))
+      .filter((x) => x.count > 0 || x.idx === 0)
+      .sort((a, v) => v.count - a.count)
+      .forEach((x) => row(companies[x.idx], x.count + ' шт.', pct(x.count / Math.max(1, total))));
+
+    title('Продажи компании');
+    chart(m.history, (h) => h.units, 'За день, шт.', String);
+    chart(m.history, (h) => h.share, 'Доля всего рынка', pct);
+    title('Цены предложения');
+    chart(m.history, (h) => h.prices[i], makers[i][0], price);
+    chart(m.history, (h) => h.own, 'Ваши MCU в среднем', price);
+    if (m.history.length) {
+      row(
+        b(
+          m.showHistory ? 'Скрыть историю по дням' : 'История по дням',
+          'm-history',
+          '',
+          !!m.showHistory,
+        ),
+      );
+      if (m.showHistory) {
+        row('День', 'Продано, шт.', 'Доля рынка', makers[i][0], 'Ваши MCU');
+        for (let j = m.history.length - 1; j >= 0; j--) {
+          const h = m.history[j];
+          row(
+            String(h.day),
+            String(h.units),
+            pct(h.share),
+            price(h.prices[i]),
+            h.own == null ? '—' : price(h.own),
+          );
+        }
+      }
+    }
+
+    title('Сравнение продукции');
     const chips = [
       ...active(s).map((p) => ({ p, company: s.name })),
       ...m.rivals.map((r) => ({ p: r.chip, company: makers[r.i][0] })),
     ];
-    const sorted = [
-      { name: s.name, count: slice[0] },
-      ...m.rivals.map((r) => ({ name: makers[r.i][0], count: slice[r.i + 1] })),
-    ].sort((a, b) => b.count - a.count);
-    return (
-      '<section class="panel"><h2>Рынок микроконтроллеров</h2><div class="row">' +
-      segments.map((x, k) => btn(x[0], 'm-segment', k, k === i ? 'primary' : '')).join('') +
-      '</div><h3>' +
-      title +
-      '</h3><p>' +
-      focus +
-      ' · бюджет ' +
-      price(budget) +
-      '/шт. · спрос ' +
-      m.demand[i] +
-      ' шт./день</p><div class="list">' +
-      sorted
-        .filter((x) => x.count || x.name === s.name)
-        .map(
-          (x) =>
-            '<div><span>' +
-            esc(x.name) +
-            ' · ' +
-            x.count +
-            ' шт. (' +
-            pct(x.count / Math.max(1, sum)) +
-            ')</span><div style="background:#83939733;height:5px"><div style="background:#34aba8;height:100%;width:' +
-            pct(x.count / Math.max(1, sum)) +
-            '"></div></div></div>',
-        )
-        .join('') +
-      '</div></section>' +
-      '<div class="grid"><section class="panel"><h3>Продажи компании</h3>' +
-      chart(m.history, (h) => h.units, 'За день, шт.', String, '#ed9365') +
-      chart(m.history, (h) => h.share, 'Доля всего рынка', pct, '#35bcb0') +
-      '</section><section class="panel"><h3>Цены предложения</h3>' +
-      chart(m.history, (h) => h.prices[i], makers[i][0], price, '#a5a0e6') +
-      chart(m.history, (h) => h.own, 'Ваши MCU в среднем', price, '#ed9365') +
-      '</section></div>' +
-      '<section class="panel"><h3>Сравнение продукции</h3><div style="overflow-x:auto"><table><thead><tr><th>MCU / производитель</th><th>Цена</th><th>Произв.</th><th>мВт</th><th>Надёжн.</th><th>Возраст</th></tr></thead><tbody>' +
-      chips
-        .map(
-          ({ p, company }) =>
-            '<tr><td>' +
-            esc(p.name) +
-            '<br><small>' +
-            esc(company) +
-            '</small></td><td>' +
-            price(p.price) +
-            '</td><td>' +
-            Math.round(p.stats.perf) +
-            '</td><td>' +
-            p.stats.power.toFixed(1) +
-            '</td><td>' +
-            Math.round(p.stats.reliability) +
-            '%</td><td>' +
-            Math.max(0, s.day - p.release) +
-            ' дн.</td></tr>',
-        )
-        .join('') +
-      '</tbody></table></div></section>' +
-      '<section class="panel"><h3>Конкуренты</h3><div class="list">' +
-      m.rivals
-        .map(
-          (r) =>
-            '<div><strong>' +
-            makers[r.i][0] +
-            '</strong> · ' +
-            makers[r.i][2] +
-            '<br><small>Поколение ' +
-            (r.gen + 1) +
-            ' · исследования ' +
-            Math.min(99, Math.floor((r.research / (105 + r.i * 4 + r.gen * 28)) * 100)) +
-            '% · ' +
-            (r.cash < 6000 ? 'Нехватка средств' : 'Капитал ' + money(r.cash)) +
-            '</small></div>',
-        )
-        .join('') +
-      '</div></section>'
-    );
+    for (const { p, company } of chips) {
+      row(p.name, company, price(p.price));
+      note(
+        'Произв. ' +
+          Math.round(p.stats.perf) +
+          ' · ' +
+          p.stats.power.toFixed(1) +
+          ' мВт · надёжность ' +
+          Math.round(p.stats.reliability) +
+          '% · возраст ' +
+          Math.max(0, s.day - p.release) +
+          ' дн.',
+      );
+    }
+    title('Конкуренты');
+    for (const r of m.rivals) {
+      row(makers[r.i][0], makers[r.i][2]);
+      const progress = Math.min(99, Math.floor((r.research / (105 + r.i * 4 + r.gen * 28)) * 100));
+      note(
+        'Поколение ' +
+          (r.gen + 1) +
+          ' · исследования ' +
+          progress +
+          '% · ' +
+          (r.cash < 6000 ? 'Нехватка средств' : 'Капитал ' + money(r.cash)),
+      );
+    }
   }
   function forumView(s) {
     const m = s.market;
-    return (
-      '<section class="panel"><h2>Форум разработчиков</h2><div class="row">' +
-      channels.map((c) => btn(c, 'm-channel', c, m.channel === c ? 'primary' : '')).join('') +
-      '</div></section>' +
-      active(s)
-        .map(
-          (p) =>
-            '<section class="panel"><strong>' +
-            esc(p.name) +
-            '</strong><div class="row">' +
-            (m.seen[p.id]?.announce
-              ? 'Анонс опубликован'
-              : btn('Объявить о выпуске', 'm-announce', p.id)) +
-            (p.docs < 5
-              ? btn('Дополнить документацию · ' + money(240 * (p.docs + 1)), 'm-docs', p.id)
-              : 'Документация готова') +
-            btn('Лаборатория', 'go', 'lab') +
-            '</div></section>',
-        )
-        .join('') +
-      '<div class="list">' +
-      (m.posts
-        .filter((a) => m.channel === 'Все' || a.channel === m.channel)
-        .map(
-          (a) =>
-            '<article class="panel"><small class="muted">' +
-            esc(a.channel) +
-            ' · день ' +
-            a.day +
-            '</small><h3>' +
-            esc(a.author) +
-            '</h3><p>' +
-            esc(a.message) +
-            '</p>' +
-            (a.answer
-              ? '<p><strong>' + esc(s.name) + '</strong> · ' + esc(a.answer) + '</p>'
-              : a.author === s.name
-                ? ''
-                : btn(
-                    a.channel === 'Поддержка' ? 'Ответить в поддержку' : 'Ответить сообществу',
-                    'm-reply',
-                    a.id,
-                  )) +
-            '</article>',
-        )
-        .join('') || '<p class="panel muted">Пока нет обсуждений в этом разделе.</p>') +
-      '</div>'
-    );
+    title('Форум разработчиков');
+    filterRows(channels, 'm-channel', m.channel, false, 5);
+    for (const p of active(s)) {
+      title(p.name);
+      row(
+        m.seen[p.id]?.announce ? 'Анонс опубликован' : b('Объявить о выпуске', 'm-announce', p.id),
+        b('Лаборатория', 'go', 'lab'),
+      );
+      row(
+        p.docs < 5
+          ? b('Дополнить документацию · ' + money(240 * (p.docs + 1)), 'm-docs', p.id)
+          : 'Документация готова',
+      );
+    }
+    const posts = m.posts.filter((a) => m.channel === 'Все' || a.channel === m.channel);
+    if (!posts.length) note('Пока нет обсуждений в этом разделе.');
+    for (const a of posts) {
+      row(a.author, a.channel + ' · день ' + a.day);
+      note(a.message);
+      if (a.answer) note(s.name + ' · ' + a.answer);
+      else if (a.author !== s.name)
+        row(
+          b(
+            a.channel === 'Поддержка' ? 'Ответить в поддержку' : 'Ответить сообществу',
+            'm-reply',
+            a.id,
+          ),
+        );
+    }
   }
   function shopView(s) {
-    const m = s.market,
-      filters = ['Все', ...new Set(m.listings.map((l) => l.type))];
-    return (
-      '<section class="panel"><h2>JadePort · электронные компоненты</h2><div class="row">' +
-      filters.map((f) => btn(f, 'm-filter', f, m.shopFilter === f ? 'primary' : '')).join('') +
-      '</div></section><div class="grid">' +
-      m.listings
-        .filter((l) => m.shopFilter === 'Все' || l.type === m.shopFilter)
-        .map(
-          (l) =>
-            '<article class="panel"><small class="muted">' +
-            esc(l.type) +
-            '</small><h3>' +
-            esc(l.name) +
-            '</h3><div class="row"><strong>' +
-            price(l.value) +
-            '</strong><span>Доставка ' +
-            price(l.delivery) +
-            '</span></div><p>' +
-            esc(l.seller) +
-            ' · ★ ' +
-            (3 + l.quality * 2).toFixed(1) +
-            ' · заказов ' +
-            l.orders +
-            '</p><p>«' +
-            l.review +
-            '»</p>' +
-            (l.samples
-              ? '<small class="good">Образец проверен · качество ' +
-                Math.round(l.quality * 100) +
-                '%</small>'
-              : btn('Исследовать образец · ' + price(l.value + l.delivery), 'm-sample', l.id)) +
-            '</article>',
-        )
-        .join('') +
-      '</div>'
+    const m = s.market;
+    title('JadePort · электронные компоненты');
+    filterRows(
+      ['Все', ...new Set(m.listings.map((l) => l.type))],
+      'm-filter',
+      m.shopFilter,
+      false,
+      3,
     );
+    for (const l of m.listings) {
+      if (m.shopFilter !== 'Все' && l.type !== m.shopFilter) continue;
+      title(l.name);
+      row(l.type, price(l.value), 'Доставка ' + price(l.delivery));
+      note(l.seller + ' · оценка ' + (3 + l.quality * 2).toFixed(1) + '/5 · заказов ' + l.orders);
+      note('«' + l.review + '»');
+      row(
+        l.samples
+          ? 'Образец проверен · качество ' + Math.round(l.quality * 100) + '%'
+          : b('Исследовать образец · ' + price(l.value + l.delivery), 'm-sample', l.id),
+      );
+    }
   }
   function view(s, page) {
     init(s);
-    return page === 'market' ? marketView(s) : page === 'forum' ? forumView(s) : shopView(s);
+    if (page === 'market') marketView(s);
+    else if (page === 'forum') forumView(s);
+    else shopView(s);
   }
   function action(s, key, arg) {
     init(s);
     const m = s.market,
       id = Number(arg);
+    if (key === 'm-history') m.showHistory = !m.showHistory;
     if (key === 'm-segment' && segments[id]) m.segment = id;
     if (key === 'm-channel' && channels.includes(arg)) m.channel = arg;
     if (key === 'm-filter' && (arg === 'Все' || m.listings.some((l) => l.type === arg)))
@@ -707,7 +694,11 @@ const Market = (() => {
           p.id,
         );
       }
-      if (key === 'm-docs' && p.docs < 5 && spend(s, 240 * (p.docs + 1), 'Документация ' + p.name)) {
+      if (
+        key === 'm-docs' &&
+        p.docs < 5 &&
+        spend(s, 240 * (p.docs + 1), 'Документация ' + p.name)
+      ) {
         p.docs++;
         m.channel = 'Все';
         post(

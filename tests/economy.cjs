@@ -38,7 +38,7 @@ Lab.action(s,'l-start','board');days(7);
 assert.ok(issues(p).some(t=>t.includes('помехи')));
 Lab.action(s,'l-route','2');Lab.action(s,'l-start','board');days(9);
 assert.equal(p.board.rev,2);assert.ok(!issues(p).some(t=>t.includes('помехи')));
-Lab.input(s,{id:'lab-code',value:'void main(void) {\n  wifi_send(42);\n}'});Lab.action(s,'l-start','sdk');assert.ok(!p.lab.job);
+Lab.action(s,'l-code','void main(void) {\n  wifi_send(42);\n}');Lab.action(s,'l-start','sdk');assert.ok(!p.lab.job);
 Design.action(s,'d-research','arch2');assert.ok(!s.research);
 Design.action(s,'d-research','arch1');days(14);assert.equal(Design.effect(s,'arch'),1);
 Design.revise(s,p);Object.assign(s.designDraft.spec,{bits:16,arch:'16-бит',mhz:24,dma:1});

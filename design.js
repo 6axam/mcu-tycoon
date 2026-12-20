@@ -22,7 +22,13 @@ const Design = (() => {
     ],
     io: [
       'Периферия',
-      ['Шина CAN', 'USB Full Speed', 'Контроллер Ethernet', 'Матрица коммутации', 'Многоканальный DMA'],
+      [
+        'Шина CAN',
+        'USB Full Speed',
+        'Контроллер Ethernet',
+        'Матрица коммутации',
+        'Многоканальный DMA',
+      ],
     ],
     power: [
       'Энергосбережение',
@@ -46,7 +52,13 @@ const Design = (() => {
     ],
     software: [
       'Программное обеспечение',
-      ['Базовая HAL', 'Генератор драйверов', 'Пакеты CMSIS', 'Отладка по трассе', 'Профилирование SDK'],
+      [
+        'Базовая HAL',
+        'Генератор драйверов',
+        'Пакеты CMSIS',
+        'Отладка по трассе',
+        'Профилирование SDK',
+      ],
     ],
     testing: [
       'Тестирование',
@@ -60,7 +72,13 @@ const Design = (() => {
     ],
     eda: [
       'Автоматизация',
-      ['Библиотеки ячеек', 'Синтез логики', 'Анализ задержек', 'Авторазводка', 'Совместная верификация'],
+      [
+        'Библиотеки ячеек',
+        'Синтез логики',
+        'Анализ задержек',
+        'Авторазводка',
+        'Совместная верификация',
+      ],
     ],
   };
   const years = {
@@ -249,7 +267,9 @@ const Design = (() => {
     const days = Math.max(
       6,
       Math.ceil(
-        (((17 + complexity * 1.2) * validation) / engineering / (1 + 0.025 * effect(s, 'software'))) *
+        (((17 + complexity * 1.2) * validation) /
+          engineering /
+          (1 + 0.025 * effect(s, 'software'))) *
           (parent != null ? 0.72 : 1),
       ),
     );
@@ -303,7 +323,10 @@ const Design = (() => {
       energy: ['Экономичный', 'Баланс', 'Турбо'],
       sleep: [
         'Ожидание',
-        ...['Глубокий', 'Удержание RAM'].slice(0, lvl('power') >= 3 ? 2 : lvl('power') >= 1 ? 1 : 0),
+        ...['Глубокий', 'Удержание RAM'].slice(
+          0,
+          lvl('power') >= 3 ? 2 : lvl('power') >= 1 ? 1 : 0,
+        ),
       ],
       pkg: ['DIP', 'QFN', 'BGA'],
       pins: [16, 24, 32, 48, 64, 100, 144],
@@ -421,233 +444,95 @@ const Design = (() => {
     };
     go('design');
   }
-  function chip(x) {
-    const wide = x.pkg === 'DIP',
-      l = wide ? 98 : 86,
-      r = wide ? 178 : 190,
-      top = 25,
-      bottom = 115;
-    const pins = Array.from({ length: Math.min(26, Math.ceil(x.pins / (wide ? 2 : 4))) }, (_, i) => {
-      const f = (i + 0.5) / Math.min(26, Math.ceil(x.pins / (wide ? 2 : 4))),
-        y = top + 5 + f * (bottom - top - 10),
-        px = l + 5 + f * (r - l - 10);
-      return (
-        '<path d="M' +
-        (l - 11) +
-        ' ' +
-        y +
-        'h12 M' +
-        r +
-        ' ' +
-        y +
-        'h11 ' +
-        (wide ? '' : 'M' + px + ' ' + (top - 10) + 'v11 M' + px + ' ' + bottom + 'v10') +
-        '"/>'
-      );
-    }).join('');
-    let tile = '';
-    for (let i = 0; i < x.cores; i++)
-      tile +=
-        '<rect x="' +
-        (109 + (i % 2) * 14) +
-        '" y="' +
-        (47 + Math.floor(i / 2) * 12) +
-        '" width="12" height="10" rx="2" fill="#50dfc7"/>';
-    for (let i = 0; i < Math.min(7, Math.round(Math.log2(x.flash))); i++)
-      tile += '<path stroke="#7ca6e2" d="M144 ' + (47 + i * 3) + 'h19"/>';
-    let tracks = '';
-    for (let i = 0; i < 5; i++)
-      tracks +=
-        '<path d="M' +
-        (l - 12) +
-        ' ' +
-        (38 + i * 13) +
-        'h-' +
-        (10 + i * 4) +
-        'l-8 8H' +
-        (19 + i * 2) +
-        '"/><circle cx="' +
-        (19 + i * 2) +
-        '" cy="' +
-        (46 + i * 13) +
-        '" r="1.8"/><path d="M' +
-        (r + 12) +
-        ' ' +
-        (36 + i * 14) +
-        'h' +
-        (8 + i * 2) +
-        'l10 -10h' +
-        (24 - i * 2) +
-        '"/>';
-    return (
-      '<svg viewBox="0 0 276 141" role="img" aria-label="Кристалл ' +
-      esc(x.name) +
-      '" style="width:100%;max-height:160px;display:block;background:#102c3e;border-radius:8px"><defs><pattern id="mcu-grid" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 12V0H12" fill="none" stroke="#264c5c" stroke-width=".55"/></pattern></defs><rect width="276" height="141" fill="url(#mcu-grid)"/><g stroke="#356271" stroke-width="1.1" fill="none">' +
-      tracks +
-      '</g><g stroke="#b3bfd4" stroke-width="2.7">' +
-      pins +
-      '</g><rect x="' +
-      l +
-      '" y="' +
-      top +
-      '" width="' +
-      (r - l) +
-      '" height="90" rx="7" fill="#1a2538" stroke="#7091a3" stroke-width="1.5"/><rect x="' +
-      (l + 4) +
-      '" y="29" width="' +
-      (r - l - 8) +
-      '" height="81" rx="5" fill="#25344a" stroke="#374b62"/><circle cx="' +
-      (l + 10) +
-      '" cy="36" r="2.5" fill="#b5c5d1"/><rect x="105" y="43" width="62" height="27" rx="2" fill="#133a47" stroke="#477d82"/>' +
-      tile +
-      '<text x="138" y="84" text-anchor="middle" fill="#ecf8fc" font-size="9" font-family="monospace">' +
-      esc(x.name.slice(0, 13)) +
-      '</text><text x="138" y="97" text-anchor="middle" fill="#a9c3ce" font-size="6.6" font-family="monospace">' +
-      x.bits +
-      ' BIT · ' +
-      x.nm +
-      ' NM</text>' +
-      (x.wifi || x.bt || x.zigbee
-        ? '<path d="M199 26q12 0 12 12m-12-7q7 0 7 7" stroke="#f6bd75" fill="none" stroke-width="2"/>'
-        : '') +
-      '</svg>'
+  const groups = [
+    ['name', 'series'],
+    ['arch', 'cores', 'mhz', 'nm', 'sram', 'flash', 'cache'],
+    [
+      'gpio',
+      'adc',
+      'dac',
+      'pwm',
+      'timers',
+      'dma',
+      'uart',
+      'spi',
+      'i2c',
+      'can',
+      'usb',
+      'ethernet',
+      'wifi',
+      'bt',
+      'zigbee',
+    ],
+    ['energy', 'sleep', 'pkg', 'pins', 'temp', 'testing'],
+    [],
+  ];
+
+  function stats(t) {
+    row(
+      'Ядро · ' + t.perf + ' MIPS',
+      'Мощность · ' + t.power + ' мВт',
+      'Кристалл · ' + t.area + ' мм²',
+    );
+    row(
+      'Себестоимость · $' + t.cost.toFixed(2),
+      'Выход годных · ' + t.yield + '%',
+      'Надёжность · ' + t.reliability + '%',
     );
   }
-  const styling =
-    '<style>.de-layout{display:grid;grid-template-columns:minmax(175px,.72fr) minmax(240px,1.4fr);gap:14px;align-items:start}.de-head,.de-nav,.de-btns,.de-fields,.de-stats,.de-tree{display:flex;flex-wrap:wrap;gap:8px}.de-head,.de-btns{justify-content:space-between;align-items:center}.de-head h2,.de-layout h3{margin:4px 0 10px}.de-nav{margin:8px 0 14px;gap:4px}.de-nav button{flex:1;padding:5px 7px;min-height:32px}.de-fields{margin:9px 0 16px}.de-fields label{flex:1 1 128px;min-width:0;display:grid;gap:4px;color:#b6cddd;font-size:.84em}.de-fields input,.de-fields select{color:#f2faff;background:#163449;border:1px solid #447082;border-radius:6px;padding:8px;width:100%;min-width:0;box-sizing:border-box;font:inherit}.de-stats{margin:10px 0;gap:6px 16px}.de-stats span{display:grid;gap:3px;flex:1 0 68px;color:#abc2cf;font-size:.78em}.de-stats b{font-size:1.24em;color:#e6f8fa}.de-tree{margin:10px 0}.de-tree button{min-height:32px}.de-node{border-left:2px solid #497287;padding:8px 12px;margin:0 0 3px;background:#18374a}.de-node.done{border-color:#44e0cb}.de-node strong{color:#e4f3f6}.de-node small{display:block;color:#adcad7;margin:4px 0}.de-progress{display:block;width:100%;height:9px;accent-color:#44e0cb;margin:10px 0}.de-note{font-size:.86em;color:#bad0dc}.de-warning{color:#ffc487}.de-science{padding:0 4px}.de-active{background:#285565!important;color:#a4ffec!important;border-color:#59c6b2!important}@media(max-width:560px){.de-layout{grid-template-columns:1fr}.de-preview svg{max-height:102px!important}.de-nav button{font-size:11px}}</style>';
-  function stat(label, value) {
-    return '<span>' + label + '<b>' + value + '</b></span>';
-  }
-  function stats(x, t) {
-    return (
-      '<div class="de-stats">' +
-      [
-        ['Ядро', t.perf + ' MIPS'],
-        ['Мощность', t.power + ' мВт'],
-        ['Кристалл', t.area + ' мм²'],
-        ['Себестоимость', '$' + t.cost.toFixed(2)],
-        ['Выход годных', t.yield + '%'],
-        ['Надёжность', t.reliability + '%'],
-      ]
-        .map((v) => stat(...v))
-        .join('') +
-      '</div>'
+  function progress(s, job) {
+    const days = Math.max(0, job.end - s.day);
+    const percent = Math.min(
+      100,
+      Math.max(0, Math.floor((100 * (s.day - job.start)) / Math.max(1, job.end - job.start))),
     );
-  }
-  function progress(s, j) {
-    return (
-      '<progress class="de-progress" max="' +
-      Math.max(1, j.end - j.start) +
-      '" value="' +
-      Math.max(0, s.day - j.start) +
-      '"></progress><span class="de-note">Осталось ' +
-      Math.max(0, j.end - s.day) +
-      ' дн.</span>'
+    row(
+      'Готово ' + percent + '%',
+      'Осталось ' + days + ' дн.',
+      'Завершение · ' + dateLabel(job.end),
     );
   }
   function field(s, x, key) {
-    if (key === 'name' || key === 'series')
-      return (
-        '<label>' +
-        (key === 'name' ? 'Название' : 'Серия') +
-        '<input maxlength="28" autocomplete="off" data-design-field="' +
-        key +
-        '" value="' +
-        esc(x[key]) +
-        '"></label>'
-      );
-    const list = options(s, key);
-    return (
-      '<label>' +
-      labels[key] +
-      '<select data-design-field="' +
-      key +
-      '" ' +
-      (list.length === 1 ? 'disabled' : '') +
-      '>' +
-      list
-        .map(
-          (v) =>
-            '<option value="' +
-            esc(String(v)) +
-            '" ' +
-            (x[key] === v ? 'selected' : '') +
-            '>' +
-            esc(String(names(key, v))) +
-            '</option>',
-        )
-        .join('') +
-      '</select></label>'
-    );
+    if (key === 'name' || key === 'series') {
+      row(input(key === 'name' ? 'Название' : 'Серия', x[key], 'd-edit-' + key));
+      return;
+    }
+    const values = options(s, key);
+    const index = values.indexOf(x[key]);
+    const value = String(names(key, x[key]));
+    if (values.length === 1) {
+      row(labels[key], value);
+      return;
+    }
+    const choice = (delta, label) => {
+      const next = values[(index + delta + values.length) % values.length];
+      return b(label, 'd-set-' + key, String(next));
+    };
+    row(labels[key], choice(-1, 'Пред.'), value, choice(1, 'След.'));
   }
-  let bound = null;
   function design(s) {
-    const dev = s.development;
-    if (dev)
-      return (
-        '<h2>Разработка MCU</h2><div class="de-layout"><div class="panel">' +
-        chip(dev.spec) +
-        stats(dev.spec, dev.stats) +
-        '</div><div class="panel"><h3>' +
-        esc(dev.name) +
-        '</h3><p>Команда готовит проект к передаче на фабрику.</p>' +
-        progress(s, dev) +
-        '<div class="de-btns">' +
-        btn('В офис', 'd-office') +
-        '</div></div></div>'
-      );
+    if (s.development) {
+      const job = s.development;
+      title('Разработка MCU · ' + job.name);
+      note('Команда готовит проект к передаче на фабрику.');
+      progress(s, job);
+      stats(job.stats);
+      row(b('В офис', 'go', 'home'));
+      return;
+    }
     const d = draft(s),
       x = d.spec,
+      step = d.step,
       t = estimate(s, x, d.parent);
-    const step = d.step,
-      f = fault(x);
-    const groups = [
-      ['name', 'series'],
-      ['arch', 'cores', 'mhz', 'nm', 'sram', 'flash', 'cache'],
-      [
-        'gpio',
-        'adc',
-        'dac',
-        'pwm',
-        'timers',
-        'dma',
-        'uart',
-        'spi',
-        'i2c',
-        'can',
-        'usb',
-        'ethernet',
-        'wifi',
-        'bt',
-        'zigbee',
-      ],
-      ['energy', 'sleep', 'pkg', 'pins', 'temp', 'testing'],
-      [],
-    ];
+    title(d.parent != null ? 'Ревизия MCU' : 'Разработка MCU');
     const last = s.products.find((p) => p.id === s.lastDesign);
-    return (
-      '<div class="de-head"><h2>' +
-      (d.parent != null ? 'Ревизия MCU' : 'Разработка MCU') +
-      '</h2>' +
-      (last ? btn('На фабрику · ' + last.name, 'd-factory') : '') +
-      '</div><div class="de-nav">' +
-      steps
-        .map((l, i) => btn(i + 1 + ' · ' + l, 'd-step', String(i), i === step ? 'de-active' : ''))
-        .join('') +
-      '</div><div class="de-layout"><div class="panel de-preview">' +
-      chip(x) +
-      stats(x, t) +
-      '</div><section class="panel"><h3>' +
-      steps[step] +
-      '</h3>' +
-      (step < 4
-        ? '<div class="de-fields">' + groups[step].map((k) => field(s, x, k)).join('') + '</div>'
-        : '<p><strong>' +
-          esc(x.name) +
-          '</strong> · ' +
-          esc(x.series) +
-          '<br>' +
-          esc(x.arch) +
+    if (last) row(b('На фабрику · ' + last.name, 'd-factory'));
+    row(...steps.map((label, i) => b(label, 'd-step', String(i), i === step)));
+    for (const key of groups[step]) field(s, x, key);
+    if (step === 4) {
+      title(x.name + ' · ' + x.series);
+      note(
+        x.arch +
           ' · ' +
           x.cores +
           ' × ' +
@@ -657,83 +542,53 @@ const Design = (() => {
           ' нм · ' +
           x.pkg +
           '-' +
-          x.pins +
-          '</p><div class="de-stats">' +
-          stat('Память', x.sram + ' / ' + x.flash + ' КБ') +
-          stat('Сон', t.sleep + ' мВт') +
-          stat('Сложность', t.complexity) +
-          '</div>') +
-      '<p class="de-note">' +
-      t.days +
-      ' дн. разработки · ' +
-      money(t.budget) +
-      '</p>' +
-      (step === 4 && (f || s.cash < t.budget)
-        ? '<p class="de-warning">' + (f || 'Не хватает средств на разработку.') + '</p>'
-        : '') +
-      '<div class="de-btns">' +
-      (step > 0 ? btn('Назад', 'd-step', String(step - 1)) : '') +
-      (step < 4
-        ? btn('Далее →', 'd-step', String(step + 1), 'primary')
-        : btn('Начать разработку', 'd-start', '', 'primary')) +
-      '</div></section></div>'
+          x.pins,
+      );
+      row(
+        'SRAM / Flash · ' + x.sram + ' / ' + x.flash + ' КБ',
+        'Сон · ' + t.sleep + ' мВт',
+        'Сложность · ' + t.complexity,
+      );
+    }
+    stats(t);
+    row('Срок разработки · ' + t.days + ' дн.', 'Бюджет · ' + money(t.budget));
+    if (step === 4) {
+      const issue = fault(x) || (s.cash < t.budget ? 'Не хватает средств на разработку.' : '');
+      if (issue) note(issue);
+    }
+    const navigation = [];
+    if (step > 0) navigation.push(b('Назад', 'd-step', String(step - 1)));
+    navigation.push(
+      step < 4 ? b('Далее', 'd-step', String(step + 1)) : b('Начать разработку', 'd-start'),
     );
+    row(...navigation);
   }
   function research(s) {
     const current = branches[s.researchBranch] ? s.researchBranch : 'arch';
-    return (
-      '<section class="de-science"><div class="de-head"><h2>Лаборатория исследований</h2><b>' +
-      Math.floor(s.rp) +
-      ' ОИ</b></div>' +
-      (s.research
-        ? '<div class="panel"><strong>' +
-          esc(s.research.name) +
-          '</strong>' +
-          progress(s, s.research) +
-          '</div>'
-        : '') +
-      '<div class="de-tree">' +
-      Object.entries(branches)
-        .map(([key, [name]]) =>
-          btn(name + ' ' + effect(s, key) + '/5', 'd-branch', key, current === key ? 'de-active' : ''),
-        )
-        .join('') +
-      '</div><p class="de-note">' +
-      effects[current] +
-      '</p>' +
-      tech
-        .filter((t) => t.key === current)
-        .map((t) => {
-          const reason = canStart(s, t),
-            done = s.tech.includes(t.id),
-            days = researchDays(s, t);
-          return (
-            '<div class="de-node ' +
-            (done ? 'done' : '') +
-            '"><div class="de-head"><strong>' +
-            t.level +
-            ' · ' +
-            esc(t.name) +
-            '</strong>' +
-            (reason
-              ? '<span class="de-note">' +
-                (s.research?.id === t.id ? 'В работе' : esc(reason)) +
-                '</span>'
-              : btn('Исследовать', 'd-research', t.id, 'primary')) +
-            '</div><small>' +
-            t.rp +
-            ' ОИ · ' +
-            money(t.cash) +
-            ' · ' +
-            days +
-            ' дн. · с ' +
-            t.year +
-            ' г.</small></div>'
-          );
-        })
-        .join('') +
-      '</section>'
+    title('Лаборатория исследований · ' + Math.floor(s.rp) + ' ОИ');
+    if (s.research) {
+      note('В работе · ' + s.research.name);
+      progress(s, s.research);
+    }
+    const buttons = Object.entries(branches).map(([key, [name]]) =>
+      b(name + ' ' + effect(s, key) + '/5', 'd-branch', key, current === key),
     );
+    for (let i = 0; i < buttons.length; i += 2) row(...buttons.slice(i, i + 2));
+    note(effects[current]);
+    for (const t of tech.filter((t) => t.key === current)) {
+      const reason = canStart(s, t);
+      row(
+        t.level + ' · ' + t.name,
+        reason
+          ? s.research?.id === t.id
+            ? 'В работе'
+            : reason
+          : b('Исследовать', 'd-research', t.id),
+      );
+      note(
+        t.rp + ' ОИ · ' + money(t.cash) + ' · ' + researchDays(s, t) + ' дн. · с ' + t.year + ' г.',
+      );
+    }
   }
   function researchDays(s, t) {
     return Math.max(
@@ -742,11 +597,22 @@ const Design = (() => {
     );
   }
   function view(s, page) {
-    bound = s;
-    return styling + (page === 'research' ? research(s) : design(s));
+    if (page === 'research') research(s);
+    else design(s);
   }
   function action(s, a, arg = '') {
     if (!a.startsWith('d-')) return false;
+    if (!s.development && (a === 'd-edit-name' || a === 'd-edit-series'))
+      draft(s).spec[a.slice(7)] = String(arg).slice(0, 28);
+    if (!s.development && a.startsWith('d-set-')) {
+      const key = a.slice(6);
+      const value = options(s, key)?.find((v) => String(v) === arg);
+      if (value !== undefined) {
+        const spec = draft(s).spec;
+        spec[key] = value;
+        if (key === 'arch') spec.bits = bitsFor(value);
+      }
+    }
     if (a === 'd-office' || a === 'd-factory') {
       if (a === 'd-factory') s.selected = s.lastDesign;
       go(a === 'd-office' ? 'home' : 'factory');
@@ -787,31 +653,6 @@ const Design = (() => {
       }
     }
     return true;
-  }
-  function edit(e) {
-    const el = e.target,
-      k = el.dataset?.designField;
-    if (!k || !bound || bound.development) return;
-    const x = draft(bound).spec;
-    if (k === 'name' || k === 'series') {
-      x[k] = el.value.slice(0, 28);
-      if (e.type === 'input') {
-        const preview = document.querySelector('.de-preview svg');
-        if (preview) preview.outerHTML = chip(x);
-      }
-      return;
-    }
-    if (e.type === 'change') {
-      const v = options(bound, k)?.find((o) => String(o) === el.value);
-      if (v === undefined) return;
-      x[k] = v;
-      if (k === 'arch') x.bits = bitsFor(v);
-      if (typeof render === 'function') render();
-    }
-  }
-  if (typeof document !== 'undefined') {
-    document.addEventListener('input', edit);
-    document.addEventListener('change', edit);
   }
   return { view, action, tick, revise, effect, estimate, tech, base };
 })();

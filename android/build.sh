@@ -7,18 +7,40 @@ jar="$sdk/platforms/android-35/android.jar"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/assets" "$tmp/classes"
-cp index.html game.css garage.png office.png icon.svg OFL.txt russo.ttf "$tmp/assets/"
-cat android/legacy.css >> "$tmp/assets/game.css"
-cp android/compat.js "$tmp/assets/"
-sed -i '/src="frame.js"/i <script src="compat.js"></script>' "$tmp/assets/index.html"
-sed -i 's/document.fullscreenEnabled ?/false ?/' "$tmp/assets/index.html"
-esbuild art.js frame.js sim.js company.js market.js design.js lab.js game.js --target=chrome80 --outdir="$tmp/assets"
-sed -i 's/document.fullscreenEnabled ?/false ?/' "$tmp/assets/game.js"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/mcu-android"
+mkdir -p "$cache" "$tmp/lib"
+fetch() {
+  local dest="$cache/${1##*/}"
+  if [[ ! -s "$dest" ]]; then
+    curl --retry 3 -fsSL "https://repo.maven.apache.org/maven2/$1" -o "$dest.part"
+    mv "$dest.part" "$dest"
+  fi
+  echo "$dest"
+}
+v=1.12.1
+gdx() { fetch "com/badlogicgames/gdx/$1/$v/$1-$v$2"; }
+cp "$(gdx gdx .jar)" "$tmp/core.jar"
+cp "$(gdx gdx-freetype .jar)" "$tmp/font.jar"
+cp "$(fetch com/badlogicgames/gdx/gdx-jnigen-loader/2.5.2/gdx-jnigen-loader-2.5.2.jar)" "$tmp/loader.jar"
+unzip -p "$(gdx gdx-backend-android .aar)" classes.jar > "$tmp/android.jar"
+quick=$(fetch app/cash/quickjs/quickjs-android/0.9.2/quickjs-android-0.9.2.aar)
+unzip -p "$quick" classes.jar > "$tmp/quick.jar"
+for abi in arm64-v8a armeabi-v7a x86_64 x86; do
+  target="$tmp/lib/$abi"
+  mkdir -p "$target"
+  unzip -p "$quick" "jni/$abi/libquickjs.so" > "$target/libquickjs.so"
+  for dep in gdx-platform gdx-freetype-platform; do
+    unzip -qj "$(gdx "$dep" "-natives-$abi.jar")" '*.so' -d "$target"
+  done
+done
+cp garage.png office.png OFL.txt russo.ttf "$tmp/assets/"
+cp -r android/icons "$tmp/assets/"
+cat android/compat.js sim.js company.js market.js design.js lab.js game.js > "$tmp/assets/tycoon.js"
 aapt2 compile --dir android/res -o "$tmp/resources.zip"
 aapt2 link -I "$jar" --manifest android/AndroidManifest.xml -A "$tmp/assets" -o "$tmp/game.apk" "$tmp/resources.zip"
-javac -source 8 -target 8 -bootclasspath "$jar" -d "$tmp/classes" android/GameActivity.java
-d8 --lib "$jar" --min-api 26 --output "$tmp" "$tmp"/classes/games/mcutycoon/studio/*.class
-(cd "$tmp" && zip -q game.apk classes.dex)
+javac --release 8 -classpath "$jar:$tmp/*" -d "$tmp/classes" android/*.java
+d8 --lib "$jar" --min-api 26 --output "$tmp" "$tmp"/*.jar "$tmp"/classes/games/mcutycoon/studio/*.class
+(cd "$tmp" && zip -qr game.apk classes.dex lib)
 zipalign -f 4 "$tmp/game.apk" "$tmp/aligned.apk"
 umask 077
 keys="$HOME/.local/share/mcu-tycoon/signing"

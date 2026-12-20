@@ -58,7 +58,8 @@ const Lab = (() => {
   }
   const dist = (a, b) => Math.abs((a % 4) - (b % 4)) + Math.abs((a >> 2) - (b >> 2));
   const radio = (p) => !!(p.spec.wifi || p.spec.bt || p.spec.zigbee);
-  const draw = (p) => Math.round(20 + p.stats.power / 3.3 + (p.spec.wifi ? 205 : radio(p) ? 35 : 10));
+  const draw = (p) =>
+    Math.round(20 + p.stats.power / 3.3 + (p.spec.wifi ? 205 : radio(p) ? 35 : 10));
   const capacity = (b) => [80, 250, 600][b.reg] + [3, 18, 64][b.cap];
   const noise = (b) =>
     (b.route === 0 ? 3 : b.route === 1 ? 1 : 0) +
@@ -68,7 +69,8 @@ const Lab = (() => {
     const b = p.board,
       spec = p.spec,
       findings = [];
-    if (b && capacity(b) < draw(p)) findings.push(['power', 'Под нагрузкой плата перезагружается.']);
+    if (b && capacity(b) < draw(p))
+      findings.push(['power', 'Под нагрузкой плата перезагружается.']);
     if (b && radio(p) && !b.ant)
       findings.push(['signal', 'Радиомодуль теряет связь уже на короткой дистанции.']);
     if (b && noise(b) >= 3) findings.push(['signal', 'На фронтах сигнала видны помехи.']);
@@ -85,8 +87,10 @@ const Lab = (() => {
       findings.push(['software', 'Для цифрового интерфейса не хватает драйвера.']);
     if (radio(p) && !(p.libs > 0))
       findings.push(['software', 'Для радиомодуля не хватает библиотеки обмена.']);
-    if ((p.docs || 0) < 1) findings.push(['docs', 'В руководстве не хватает примера первого запуска.']);
-    if ((p.sdk || 0) < 1) findings.push(['software', 'Пример из комплекта SDK зависает при старте.']);
+    if ((p.docs || 0) < 1)
+      findings.push(['docs', 'В руководстве не хватает примера первого запуска.']);
+    if ((p.sdk || 0) < 1)
+      findings.push(['software', 'Пример из комплекта SDK зависает при старте.']);
     return findings;
   }
   const issues = (p) => diagnose(p).map((x) => x[1]);
@@ -152,7 +156,8 @@ const Lab = (() => {
         if (!wifi || !/^\d+$/.test(args) || n > 255) return fail('нужны wifi_init и байт 0…255');
         didWork = true;
       } else if (fn === 'delay_ms') {
-        if (!/^\d+$/.test(args) || n < 1 || n > 60000) return fail('интервал должен быть 1…60000 мс');
+        if (!/^\d+$/.test(args) || n < 1 || n > 60000)
+          return fail('интервал должен быть 1…60000 мс');
         if (depth > 1) delays = true;
       } else return fail('неизвестная функция ' + fn);
     }
@@ -160,125 +165,6 @@ const Lab = (() => {
     if (!didWork) return 'Добавьте операцию с периферией';
     if (loop && !delays) return 'В цикле нужен delay_ms для обслуживания периферии';
     return '';
-  }
-  function pcb(p, b, part) {
-    const points = (i) => [58 + 68 * (i % 4), 44 + 57 * (i >> 2)];
-    const color = '#e8c277';
-    const tracks = parts
-      .filter(([key]) => !['ant', 'usb', 'prog'].includes(key) || b[key])
-      .map(([key], i) => {
-        const [x, y] = points(b.pos[key]),
-          dx = 124 + (i - 2) * 4,
-          dy = 101 + (i - 2) * 3;
-        return (
-          '<path d="M' +
-          x +
-          ' ' +
-          y +
-          (b.route === 0
-            ? ' L' + dx + ' ' + dy
-            : b.route === 1
-              ? ' H' + dx + ' V' + dy
-              : ' V' + (dy - 14) + ' L' + (x + 14) + ' ' + dy + ' H' + dx) +
-          '" />'
-        );
-      })
-      .join('');
-    const shapes = {
-      reg: '<rect x="-13" y="-9" width="26" height="18" rx="2" fill="#263d4a"/><path d="M-8 10v5m8-5v5m8-5v5M-8-10v-4h16v4" stroke="#b6c6be" stroke-width="3"/>',
-      cap: '<rect x="-9" y="-6" width="18" height="12" rx="2" fill="#c4a071" stroke="#e9cf98"/><path d="M-9-5v10m18-10v10" stroke="#d7dcda" stroke-width="4"/>',
-      ant: '<path d="M-18 8v-16h7V4h6V-8h6V4h6V-8h8" fill="none" stroke="#e8c277" stroke-width="3"/>',
-      usb: '<rect x="-16" y="-10" width="32" height="20" rx="4" fill="#a5bbc4"/><rect x="-12" y="-4" width="24" height="8" rx="2" fill="#203540"/>',
-      prog:
-        '<rect x="-16" y="-9" width="32" height="18" rx="2" fill="#172e33"/>' +
-        [-9, 0, 9]
-          .map((x) =>
-            [-4, 4]
-              .map(
-                (y) =>
-                  '<rect x="' +
-                  (x - 1) +
-                  '" y="' +
-                  (y - 1) +
-                  '" width="3" height="3" fill="' +
-                  color +
-                  '"/>',
-              )
-              .join(''),
-          )
-          .join(''),
-    };
-    const cells = Array.from({ length: 12 }, (_, i) => {
-      const [x, y] = points(i),
-        key = parts.find(([k]) => b.pos[k] === i)?.[0];
-      if (i === 5)
-        return (
-          '<g transform="translate(' +
-          x +
-          ' ' +
-          y +
-          ')"><rect x="-21" y="-19" width="42" height="38" rx="4" fill="#162127" stroke="#b3bcac" stroke-width="3" stroke-dasharray="2 3"/><text text-anchor="middle" y="4" fill="white" font-size="10">MCU</text></g>'
-        );
-      const label = key ? parts.find((a) => a[0] === key)[1] : 'Пустая позиция';
-      return (
-        '<g role="button" aria-label="' +
-        label +
-        ', позиция ' +
-        (i + 1) +
-        '" data-action="l-place" data-arg="' +
-        i +
-        '" cursor="pointer" transform="translate(' +
-        x +
-        ' ' +
-        y +
-        ')"><title>' +
-        label +
-        '</title><rect x="-29" y="-24" width="58" height="49" rx="6" fill="' +
-        (key === part ? '#3a8079' : 'transparent') +
-        '" stroke="' +
-        (key === part ? '#84e3cb' : '#85cbbd44') +
-        '" stroke-dasharray="' +
-        (key === part ? '0' : '2 6') +
-        '"/>' +
-        (key
-          ? '<g opacity="' +
-            (['ant', 'usb', 'prog'].includes(key) && !b[key] ? '.27' : '1') +
-            '">' +
-            shapes[key] +
-            '</g><text y="21" text-anchor="middle" fill="#ddebcd" font-size="7">' +
-            { reg: 'U1 · LDO', cap: 'C1', ant: 'ANT', usb: 'J1 · USB', prog: 'J2 · DBG' }[key] +
-            '</text>'
-          : '') +
-        '</g>'
-      );
-    }).join('');
-    return (
-      '<svg viewBox="0 0 320 206" class="lab-pcb" aria-label="Монтажная плата"><rect x="4" y="4" width="312" height="198" rx="14" fill="#185a52" stroke="#699c82" stroke-width="2"/>' +
-      [
-        [16, 16],
-        [304, 16],
-        [16, 190],
-        [304, 190],
-      ]
-        .map(
-          ([x, y]) =>
-            '<circle cx="' +
-            x +
-            '" cy="' +
-            y +
-            '" r="5" fill="#132c35" stroke="#d6b881" stroke-width="2"/>',
-        )
-        .join('') +
-      '<g opacity=".72" fill="none" stroke="' +
-      color +
-      '" stroke-linecap="round" stroke-width="2">' +
-      tracks +
-      '</g>' +
-      cells +
-      '<text x="37" y="192" fill="#cde2c2" font-size="8" letter-spacing="2">EVK / REV ' +
-      ((p.board?.rev || 0) + 1) +
-      '</text></svg>'
-    );
   }
   function quote(s, p, type) {
     const b = p.lab.draft,
@@ -293,7 +179,8 @@ const Lab = (() => {
       Math.max(
         1,
         Math.ceil(
-          (3 + level * 2) / (1 + 0.12 * skill(s, 'Программист') + 0.14 * Design.effect(s, 'software')),
+          (3 + level * 2) /
+            (1 + 0.12 * skill(s, 'Программист') + 0.14 * Design.effect(s, 'software')),
         ),
       ),
     ];
@@ -376,16 +263,6 @@ const Lab = (() => {
     });
     l.logs.length = Math.min(l.logs.length, 12);
   }
-  function input(s, target) {
-    if (target?.id === 'lab-code') {
-      const p = selected(s);
-      if (p) {
-        const l = prepare(p);
-        l.code = target.value.slice(0, 4000);
-        l.result = '';
-      }
-    }
-  }
   function action(s, a, arg) {
     if (!a.startsWith('l-')) return false;
     if (a === 'l-product') {
@@ -412,6 +289,10 @@ const Lab = (() => {
       l.code = templates[arg][1];
       l.result = '';
     }
+    if (a === 'l-code') {
+      l.code = String(arg).slice(0, 4000);
+      l.result = '';
+    }
     if (a === 'l-check') {
       const error = check(p, l.code);
       l.result = error || 'Проверка пройдена. Пример готов к выпуску.';
@@ -420,142 +301,100 @@ const Lab = (() => {
     if (a === 'l-test' && Object.hasOwn(benches, arg)) test(s, p, arg);
     return true;
   }
-  function startBtn(s, p, type) {
-    const [cost, days] = quote(s, p, type),
-      label = type === 'board' ? 'Выпустить ревизию' : tasks[type] + ' ' + ((p[type] || 0) + 1) + '.0';
-    if (type !== 'board' && (p[type] || 0) >= maxLevel(type))
-      return '<span class="good">' + tasks[type] + ' ' + maxLevel(type) + '.0</span>';
-    if (p.lab.job) return '';
-    return btn(
-      label + ' · ' + money(cost) + ' / ' + days + ' дн.',
-      'l-start',
-      type,
-      type === 'board' || type === 'sdk' ? 'primary' : '',
-    );
+  function showRelease(s, p, type) {
+    if (p.lab.job || (type !== 'board' && (p[type] || 0) >= maxLevel(type))) return;
+    const [cost, days] = quote(s, p, type);
+    const label =
+      type === 'board' ? 'Выпустить ревизию' : tasks[type] + ' ' + ((p[type] || 0) + 1) + '.0';
+    row(b(label + ' · ' + money(cost) + ' / ' + days + ' дн.', 'l-start', type));
   }
+
+  function boardView(s, p, l) {
+    const draft = l.draft;
+    const current = parts.find(([key]) => key === l.part);
+    title('Монтажная плата · ревизия ' + ((p.board?.rev || 0) + 1));
+    note(
+      'Выберите компонент, затем его новое место на плате. Если место занято, компоненты поменяются местами.',
+    );
+    row(...parts.slice(0, 3).map(([key, label]) => b(label, 'l-part', key, key === l.part)));
+    row(...parts.slice(3).map(([key, label]) => b(label, 'l-part', key, key === l.part)));
+    for (let y = 0; y < 3; y++) {
+      const cells = [];
+      for (let x = 0; x < 4; x++) {
+        const index = y * 4 + x;
+        const part = parts.find(([key]) => draft.pos[key] === index);
+        const label = index + 1 + ' · ' + (part ? part[1] : 'Свободно');
+        cells.push(index === 5 ? '6 · MCU' : b(label, 'l-place', index, part?.[0] === l.part));
+      }
+      row(...cells);
+    }
+    title(current[1]);
+    row(...current[2].map((label, i) => b(label, 'l-tier', i, draft[l.part] === i)));
+    title('Разводка PCB');
+    row(
+      ...['Прямая', 'Разнесённые шины', 'Полигон земли'].map((label, i) =>
+        b(label, 'l-route', i, draft.route === i),
+      ),
+    );
+    note('Выпущено ревизий · ' + (p.board?.rev || 0));
+    showRelease(s, p, 'board');
+  }
+
+  function sdkView(s, p, l) {
+    title('Редактор псевдо-C');
+    row(...Object.entries(templates).map(([key, [label]]) => b(label, 'l-template', key)));
+    row(input('Исходный код примера SDK', l.code, 'l-code'));
+    row(b('Проверить код', 'l-check'));
+    if (l.result) note(l.result);
+    title('Комплект разработчика');
+    for (const key of ['sdk', 'drivers', 'libs', 'docs']) {
+      row(tasks[key] + ' · ур. ' + (p[key] || 0) + '/' + maxLevel(key));
+      showRelease(s, p, key);
+    }
+  }
+
+  function benchView(p, l) {
+    title('Стендовые испытания');
+    const tests = Object.entries(benches).map(([key, label]) => b(label, 'l-test', key));
+    row(...tests.slice(0, 3));
+    row(...tests.slice(3));
+    title('Журнал измерений');
+    if (!l.logs.length) note('Подключите нужный стенд, чтобы получить первое измерение.');
+    for (const log of l.logs) {
+      row((log.good ? 'PASS' : 'FAIL') + ' · день ' + log.day + ' / ' + benches[log.key]);
+      note(log.text);
+    }
+    row(b('Новая ревизия MCU', 'revise', p.id));
+  }
+
   function view(s) {
     const p = selected(s);
-    if (!p)
-      return (
-        '<div class="panel"><h2>Лаборатория</h2><p>Выпустите первый микроконтроллер, чтобы спроектировать отладочную плату и проверить её на стенде.</p>' +
-        btn('Разработать MCU', 'go', 'design', 'primary') +
-        '</div>'
+    if (!p) {
+      title('Лаборатория');
+      note(
+        'Выпустите первый микроконтроллер, чтобы спроектировать отладочную плату и проверить её на стенде.',
       );
-    const l = prepare(p),
-      b = l.draft,
-      current = parts.find(([k]) => k === l.part);
-    const options = (arr, action, value) =>
-      arr.map(([k, v]) => btn(v, action, k, k === value ? 'primary' : '')).join('');
-    let body = '';
-    if (l.tab === 'board')
-      body =
-        '<div class="lab-columns"><section>' +
-        pcb(p, b, l.part) +
-        '<p class="muted">Выберите компонент, затем коснитесь его нового места на плате.</p></section><section><div class="row">' +
-        options(parts, 'l-part', l.part) +
-        '</div><h3>' +
-        current[1] +
-        '</h3><div class="row">' +
-        options(
-          current[2].map((v, i) => [i, v]),
-          'l-tier',
-          b[l.part],
-        ) +
-        '</div><h3>Разводка PCB</h3><div class="row">' +
-        options(
-          ['Прямая', 'Разнесённые шины', 'Полигон земли'].map((v, i) => [i, v]),
-          'l-route',
-          b.route,
-        ) +
-        '</div><p class="muted">Выпущено ревизий · ' +
-        (p.board?.rev || 0) +
-        '</p>' +
-        startBtn(s, p, 'board') +
-        '</section></div>';
-    if (l.tab === 'sdk')
-      body =
-        '<div class="lab-columns"><section><h3>Редактор псевдо-C</h3><div class="row">' +
-        Object.entries(templates)
-          .map(([k, v]) => btn(v[0], 'l-template', k))
-          .join('') +
-        '</div><textarea id="lab-code" aria-label="Исходный код примера SDK" spellcheck="false" maxlength="4000">' +
-        esc(l.code) +
-        '</textarea><div class="row">' +
-        btn('Проверить код', 'l-check') +
-        startBtn(s, p, 'sdk') +
-        '</div>' +
-        (l.result ? '<p aria-live="polite">' + esc(l.result) + '</p>' : '') +
-        '</section><section><h3>Комплект разработчика</h3><div class="list">' +
-        ['sdk', 'drivers', 'libs', 'docs']
-          .map(
-            (k) =>
-              '<div class="lab-line"><strong>' +
-              tasks[k] +
-              '</strong><span>ур. ' +
-              (p[k] || 0) +
-              '/' +
-              maxLevel(k) +
-              '</span></div>' +
-              (k === 'sdk' ? '' : startBtn(s, p, k)),
-          )
-          .join('') +
-        '</div></section></div>';
-    if (l.tab === 'bench')
-      body =
-        '<section><h3>Стендовые испытания</h3><div class="row">' +
-        Object.entries(benches)
-          .map(([k, v]) => btn(v, 'l-test', k))
-          .join('') +
-        '</div><h3>Журнал измерений</h3>' +
-        (l.logs.length
-          ? l.logs
-              .map(
-                (x) =>
-                  '<div class="lab-log"><b class="' +
-                  (x.good ? 'good' : 'bad') +
-                  '">' +
-                  (x.good ? 'PASS' : 'FAIL') +
-                  '</b> <small>День ' +
-                  x.day +
-                  ' / ' +
-                  benches[x.key] +
-                  '</small><br>' +
-                  esc(x.text) +
-                  '</div>',
-              )
-              .join('')
-          : '<p class="muted">Подключите нужный стенд, чтобы получить первое измерение.</p>') +
-        btn('Новая ревизия MCU', 'revise', p.id) +
-        '</section>';
-    return (
-      '<style>.lab-columns{display:grid;grid-template-columns:minmax(220px,1fr) minmax(240px,1fr);gap:18px;align-items:start}.lab-pcb{display:block;width:100%;max-width:490px;margin:auto;filter:drop-shadow(0 7px 7px #08172966)}.lab-line{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid #53737c60;padding:5px 0}.lab-log{padding:9px 0;border-top:1px solid #48677270}.lab-area textarea{display:block;box-sizing:border-box;width:100%;margin:9px 0;min-height:170px;border:1px solid #437581;border-radius:7px;resize:vertical;padding:10px;background:#0b1d2a;color:#a2e7d8;font:13px/1.5 monospace}.lab-area h3{margin:12px 0 8px}@media(max-width:580px){.lab-columns{grid-template-columns:1fr}}</style><div class="lab-area"><div class="row">' +
-      s.products
-        .map((item) => btn(item.name, 'l-product', item.id, item === p ? 'primary' : ''))
-        .join('') +
-      '</div><h2>' +
-      esc(p.name) +
-      ' · Лаборатория</h2><div class="row">' +
-      options(
-        [
-          ['board', 'Монтаж платы'],
-          ['sdk', 'SDK и код'],
-          ['bench', 'Диагностика'],
-        ],
-        'l-tab',
-        l.tab,
-      ) +
-      '</div>' +
-      (l.job
-        ? '<p class="good">' +
-          tasks[l.job.type] +
-          ' в работе · ещё ' +
-          Math.max(0, l.job.end - s.day) +
-          ' дн.</p>'
-        : '') +
-      '<div class="panel" style="margin-top:12px">' +
-      body +
-      '</div></div>'
+      row(b('Разработать MCU', 'go', 'design'));
+      return;
+    }
+    const l = prepare(p);
+    title(p.name + ' · Лаборатория');
+    for (let i = 0; i < s.products.length; i += 3) {
+      row(
+        ...s.products.slice(i, i + 3).map((item) => b(item.name, 'l-product', item.id, item === p)),
+      );
+    }
+    row(
+      b('Монтаж платы', 'l-tab', 'board', l.tab === 'board'),
+      b('SDK и код', 'l-tab', 'sdk', l.tab === 'sdk'),
+      b('Диагностика', 'l-tab', 'bench', l.tab === 'bench'),
     );
+    if (l.job)
+      note(tasks[l.job.type] + ' в работе · ещё ' + Math.max(0, l.job.end - s.day) + ' дн.');
+    if (l.tab === 'board') boardView(s, p, l);
+    if (l.tab === 'sdk') sdkView(s, p, l);
+    if (l.tab === 'bench') benchView(p, l);
   }
-  return { view, action, input, tick, issues };
+
+  return { view, action, tick, issues };
 })();
