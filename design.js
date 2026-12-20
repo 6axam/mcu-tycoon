@@ -171,6 +171,11 @@ const Design = (() => {
   const bitsFor = (a) => (a === '8-бит' ? 8 : a === '16-бит' ? 16 : 32);
   const round = (n, d = 0) => Number(n.toFixed(d));
   const launchPrice = (t) => Math.max(5, round(t.cost * 2.4, 2));
+  const minPrice = 0.25;
+  const maxPrice = 999.99;
+  const clampPrice = (price) => Math.max(minPrice, Math.min(maxPrice, round(price, 2)));
+  const configuredPrice = (design, stats) =>
+    Number.isFinite(design.price) ? clampPrice(design.price) : launchPrice(stats);
   function estimate(s, x, parent = null) {
     const mem = effect(s, 'memory'),
       eda = effect(s, 'eda'),
@@ -414,7 +419,7 @@ const Design = (() => {
         parent: d.parent,
         stock: 0,
         sold: 0,
-        price: launchPrice(d.stats),
+        price: configuredPrice(d, d.stats),
         release: s.day,
         sdk: 0,
         docs: 0,
@@ -478,6 +483,95 @@ const Design = (() => {
       return { msg: 'В этой серии уже есть чип с таким названием.', step: 0 };
     if (s.cash < t.budget) return { msg: 'Не хватает средств на разработку.', step: null };
     return null;
+  }
+
+  const creatorTabs = [
+    ['Паспорт', 'design'],
+    ['Платформа', 'bolt'],
+    ['Память / I/O', 'factory'],
+    ['Корпус', 'lab'],
+    ['Цена', 'cash'],
+  ];
+
+  function priceButtons(price) {
+    return {
+      priceDown: price > minPrice ? b('− $0.10', 'd-price', '-0.10') : null,
+      priceUp: price < maxPrice ? b('+ $0.10', 'd-price', '0.10') : null,
+      priceDownLarge: price > minPrice ? b('− $1', 'd-price', '-1') : null,
+      priceUpLarge: price < maxPrice ? b('+ $1', 'd-price', '1') : null,
+    };
+  }
+
+  function creatorField(s, x, key) {
+    if (key === 'name' || key === 'series') {
+      const label = key === 'name' ? 'Название' : 'Серия';
+      return { label, value: x[key], current: input(label, x[key], 'd-edit-' + key), prev: null, next: null };
+    }
+    const values = options(s, key);
+    const index = values.indexOf(x[key]);
+    const value = String(names(key, x[key]));
+    const choice = (v, on = false) =>
+      v === undefined ? null : b(String(names(key, v)), 'd-set-' + key, String(v), on);
+    return {
+      label: labels[key],
+      value,
+      current: values.length > 1 && index >= 0 ? choice(values[index], true) : null,
+      prev: index > 0 ? choice(values[index - 1]) : null,
+      next: index < values.length - 1 && (index >= 0 || values.length > 1) ? choice(values[index + 1]) : null,
+    };
+  }
+
+  function creator(s) {
+    if (s.development) return null;
+    const d = draft(s), x = d.spec, t = estimate(s, x, d.parent);
+    const rawStep = Number(d.step);
+    const step = Number.isInteger(rawStep) && rawStep >= 0 && rawStep < steps.length ? rawStep : 0;
+    const stage = step === 0 ? 'identity' : step === steps.length - 1 ? 'price' : 'options';
+    const pricing = stage === 'price';
+    const price = configuredPrice(d, t);
+    const issue = pricing ? reviewIssue(s, x, t) : null;
+    const groupViews = groups[step].map(([title, ...keys]) => ({
+      title,
+      fields: keys.map((key) => creatorField(s, x, key)),
+    }));
+    return {
+      step,
+      total: steps.length,
+      tabs: creatorTabs.map(([label, icon], i) => b(label, 'd-step', i, i === step, icon)),
+      name: x.name,
+      series: x.series,
+      arch: x.arch,
+      pkg: x.pkg,
+      budget: t.budget,
+      cost: t.cost,
+      days: t.days,
+      perf: t.perf,
+      power: t.power,
+      price,
+      minPrice,
+      margin: round(price - t.cost, 2),
+      issue: issue?.msg || '',
+      fields: groupViews.flatMap((group) => group.fields),
+      groups: groupViews,
+      ...(stage === 'identity'
+        ? { packages: options(s, 'pkg').map((pkg) => b(pkg, 'd-set-pkg', pkg, pkg === x.pkg)) }
+        : {}),
+      actions: {
+        back: step ? b('Назад', 'd-step', step - 1, false, 'back') : b('В офис', 'd-office', '', false, 'back'),
+        next: pricing ? null : b('Далее', 'd-step', step + 1, true),
+        start: pricing && !issue ? b('Начать разработку', 'd-start', '', true) : null,
+        fix: !issue
+          ? null
+          : issue.step == null
+            ? b('В офис', 'd-office')
+            : b('Исправить: ' + steps[issue.step], 'd-step', issue.step),
+        priceEdit: pricing ? input('Оптовая цена', price.toFixed(2), 'd-price-set') : null,
+        ...(pricing
+          ? priceButtons(price)
+          : { priceDown: null, priceUp: null, priceDownLarge: null, priceUpLarge: null }),
+      },
+      stage,
+    };
   }
 
   function stats(t) {
@@ -565,7 +659,7 @@ const Design = (() => {
       row(
         money(t.budget) + ' разработка',
         t.days + ' дн.',
-        '$' + launchPrice(t).toFixed(2) + ' / шт. старт',
+        '$' + configuredPrice(d, t).toFixed(2) + ' / шт. старт',
       );
     if (reviewing) {
       note(
@@ -575,6 +669,9 @@ const Design = (() => {
           (parent ? ' · на базе ' + parent.name : ''),
       );
       economics();
+      const price = configuredPrice(d, t);
+      const arrows = priceButtons(price);
+      row(...[arrows.priceDown, '$' + price.toFixed(2) + ' / шт.', arrows.priceUp].filter(Boolean));
       const issue = reviewIssue(s, x, t);
       if (issue) {
         note(issue.msg);
@@ -657,6 +754,17 @@ const Design = (() => {
         if (key === 'arch') spec.bits = bitsFor(value);
       }
     }
+    if (!s.development && (a === 'd-price' || a === 'd-price-set')) {
+      const d = draft(s);
+      const n = Number(arg);
+      if (Number(d.step) === steps.length - 1 && String(arg).trim() && Number.isFinite(n)) {
+        if (a === 'd-price-set') d.price = clampPrice(n);
+        else if ([0.01, 0.1, 1].includes(Math.abs(n))) {
+          const stats = estimate(s, d.spec, d.parent);
+          d.price = clampPrice(configuredPrice(d, stats) + n);
+        }
+      }
+    }
     if (a === 'd-office' || a === 'd-factory') {
       if (a === 'd-factory') s.selected = s.lastDesign;
       go(a === 'd-office' ? 'home' : 'factory');
@@ -682,6 +790,7 @@ const Design = (() => {
           start: s.day,
           end: s.day + t.days,
         };
+        if (Number.isFinite(d.price)) s.development.price = configuredPrice(d, t);
         s.designDraft = null;
         notify('Начата разработка ' + x.name);
       }
@@ -698,5 +807,5 @@ const Design = (() => {
     }
     return true;
   }
-  return { view, action, tick, revise, effect, estimate, tech, base };
+  return { view, creator, action, tick, revise, effect, estimate, tech, base };
 })();

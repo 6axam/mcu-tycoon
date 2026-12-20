@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.graphics.g2d.*;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
 import com.badlogic.gdx.math.*;
+import com.badlogic.gdx.scenes.scene2d.utils.ScissorStack;
 import com.badlogic.gdx.utils.Align;
 import java.util.*;
 import org.json.*;
@@ -30,8 +31,14 @@ final class Studio extends ApplicationAdapter {
   String message = "";
   static final int INK = 0x0c1b30ff, BASE = 0x172d47ff, BTN = 0x294864ff, TEAL = 0x52ebd1ff,
                    GOLD = 0xffce60ff, TEXT = 0xf3f8ffff, MUTED = 0xbed3e9ff;
-  private static final int DESIGN_CELL = 4;
-  private static final float HUD_HEIGHT = 56f, NAV_HEIGHT = 66f, WORKSHOP_STRIP = 52f;
+  private static final int ROW_CELL = 0, HUD_CELL = 1, DOCK_CELL = 2, TITLE_CELL = 4;
+  private static final float HUD_HEIGHT = 58f, NAV_HEIGHT = 74f, WORKSHOP_STRIP = 48f;
+  private static final int UI_INK = 0x203651ff, UI_MUTED = 0x49627cff, UI_BLUE = 0x2466a7ff,
+                           UI_TEAL = 0x198374ff, UI_GOLD = 0xffd27aff, UI_PAPER = 0xf7fcffdf;
+  private static final int[] DOCK_COLORS = {
+      0x76aee8ff, 0x76cbbfff, 0xf0ad65ff, 0xb9a2eaff, 0x78c6e9ff,
+      0x9bc873ff, 0xe7a8caff, 0xe3bf6dff, 0x98a9d5ff
+  };
   static class Hit extends Rectangle {
     JSONObject item;
     Hit(JSONObject o, float x, float y, float w, float h) {
@@ -62,7 +69,7 @@ final class Studio extends ApplicationAdapter {
     FreeTypeFontGenerator.FreeTypeFontParameter fp =
         new FreeTypeFontGenerator.FreeTypeFontParameter();
     fp.size = 42;
-    fp.characters = FreeTypeFontGenerator.DEFAULT_CHARS + "Ёё₽×−°²³→←↑↓•·…—–«»›≈±№✓µΩ";
+    fp.characters = FreeTypeFontGenerator.DEFAULT_CHARS + "ЁёІіЇїЄєҐґ₽×−°²³→←↑↓•·…—–«»›≈±№✓µΩ";
     for (char c = 'А'; c <= 'я'; c++) fp.characters += c;
     fp.minFilter = fp.magFilter = Texture.TextureFilter.Linear;
     font = gen.generateFont(fp);
@@ -83,7 +90,7 @@ final class Studio extends ApplicationAdapter {
     if (js == null)
       initial = state;
     else
-      run("load", state);
+      run("launch", state);
   }
   void run(String a, String v) {
     try {
@@ -151,186 +158,329 @@ final class Studio extends ApplicationAdapter {
     glyph.setText(font, str);
     font.draw(batch, glyph, x + (w - glyph.width) / 2, H - y - (h - glyph.height) / 2);
   }
+  void leftText(String str, float x, float y, float w, float h, float size, int c) {
+    if (str.isEmpty() || w < 1)
+      return;
+    font.setColor(new Color(c));
+    font.getData().setScale(size / 42f);
+    glyph.setText(font, str);
+    if (glyph.width > w) {
+      font.getData().setScale(size / 42f * w / glyph.width);
+      glyph.setText(font, str);
+    }
+    font.draw(batch, glyph, x, H - y - (h - glyph.height) / 2);
+  }
+  private void hit(JSONObject o, float x, float y, float w, float h, boolean clip) {
+    if (o == null || !o.has("a") || w <= 0)
+      return;
+    float top = clip ? Math.max(y, HUD_HEIGHT) : y;
+    float bottom = clip ? Math.min(y + h, H - NAV_HEIGHT) : y + h;
+    if (bottom > top)
+      hits.add(new Hit(o, x, top, w, bottom - top));
+  }
   void cell(JSONObject o, float x, float y, float w, float h, int style) {
-    if (o == null)
+    if (o == null || w < 4 || h < 4)
       return;
-    boolean on = o.optBoolean("on"), action = o.has("a"), design = style == DESIGN_CELL;
-    String k = o.optString("icon"), t = o.optString("t");
-    if (action) {
-      float hitTop = design ? Math.max(y, HUD_HEIGHT) : y;
-      float hitBottom = design ? Math.min(y + h, H - NAV_HEIGHT) : y + h;
-      if (hitBottom > hitTop)
-        hits.add(new Hit(o, x, hitTop, w, hitBottom - hitTop));
-    }
-    int bg = on ? GOLD : style == 1 ? BASE : action ? BTN : 0x1a334eff;
-    int fg = on ? INK : action ? TEXT : MUTED;
-    if (design) {
-      String command = o.optString("a");
-      boolean launch = command.equals("d-start"), step = command.equals("d-step");
-      bg = launch ? GOLD : on ? (step ? 0x17515bff : 0x9debdfff)
-          : step ? 0x223850ff : action ? 0x2d4e6fff : 0x1d324aff;
-      fg = launch || (on && !step) ? INK : on || action ? TEXT : MUTED;
-      box(x, y + 2, w, h, INK);
-      box(x, y, w, h, bg);
-      if (on && step)
-        rect(x + 9, y + 10, 3, h - 20, TEAL);
-      if (!k.isEmpty()) {
-        icon(k, x + 12, y + (h - 24) / 2, 24);
-        x += 34;
-        w -= 34;
-      }
-      text(t, x + 12, y, w - 24, h, launch ? 21 : step ? 17 : 18, fg);
+    boolean on = o.optBoolean("on"), action = o.has("a");
+    String k = o.optString("icon"), t = o.optString("t"), a = o.optString("a");
+    hit(o, x, y, w, h, false);
+    if (style == DOCK_CELL) {
+      drawDockItem(o, x, y, w, h, 0);
       return;
     }
-    if (style == 2) {
-      rect(x, y, w, h, on ? BTN : BASE);
+    if (style == TITLE_CELL) {
+      box(x, y, w, h, on ? UI_BLUE : 0x6685a6ff);
+      box(x + 2, y + 2, w - 4, h - 4, on ? 0xd1e7fdff : UI_PAPER);
+    } else if (style == HUD_CELL) {
       if (on)
-        rect(x, y, w, 4, GOLD);
-      icon(k, x + w / 2 - 15, y + 8, 30);
-      text(t, x + 3, y + 40, w - 6, 22, 14, on ? GOLD : TEXT);
-      return;
-    }
-    boolean emblem = o.optString("a").equals("logo");
-    if (emblem || style == 3) {
-      box(x, y, w, h, on ? TEAL : 0x547491ff);
-      box(x + 2, y + 2, w - 4, h - 4, on ? 0x0a3845ff : BASE);
+        box(x + 2, y + 3, w - 4, h - 6, 0xcee7ffff);
+    } else if (on) {
+      box(x, y, w, h, a.equals("d-start") ? UI_GOLD : 0xc5e7faff);
+      rect(x + 10, y + 9, 3, h - 18, a.equals("d-start") ? 0xbb7224ff : UI_BLUE);
+    } else if (action) {
+      Look.glass(this, x, y, w, h, 0xeaf5ffed);
     } else {
-      box(x, y + 2, w, h, INK);
-      box(x, y, w, h, bg);
+      box(x, y, w, h, 0xeff8fce5);
     }
     if (!k.isEmpty()) {
-      float size = t.isEmpty() ? Math.min(32, h - 13) : 24;
+      float size = t.isEmpty() ? Math.min(31, h - 10) : Math.min(23, h - 10);
       icon(k, t.isEmpty() ? x + (w - size) / 2 : x + 7, y + (h - size) / 2, size);
       if (!t.isEmpty()) {
-        x += 32;
-        w -= 32;
+        x += size + 11;
+        w -= size + 11;
       }
     }
-    text(t, x + 6, y, w - 12, h, style == 1 ? 16 : 18, fg);
+    int fg = on || action ? UI_INK : UI_MUTED;
+    if (style == HUD_CELL && k.equals("cash"))
+      fg = 0x216749ff;
+    text(t, x + 6, y, w - 12, h, style == HUD_CELL ? 15 : 17, fg);
+  }
+  void brand(String caption) {
+    float x = W * .065f, y = (H - 460) * .5f + 8;
+    leftText("MCU TYCOON", x + 2, y + 4, W * .49f, 87, 69, 0x0d0d2cff);
+    leftText("MCU TYCOON", x, y, W * .49f, 87, 69, 0xf5f0ffff);
+    leftText(caption, x + 2, y + 84, W * .46f, 25, 18, 0xdac2ffff);
+    Look.chip(this, W * .545f, (H - 350) / 2, W * .42f, 350, "MCU", 0xb784ffff);
+  }
+  private JSONObject rowItem(JSONArray rows, int row, int col) {
+    JSONArray r = rows == null ? null : rows.optJSONArray(row);
+    return r == null ? null : r.optJSONObject(col);
   }
   void start(JSONArray rows) {
-    float x = W * .05f, y = (H - 420) / 2;
-    rect(0, 0, W, H, 0x07112438);
-    text("MCU", x, y, 142, 60, 50, TEXT);
-    text("TYCOON", x + 145, y, 228, 60, 50, GOLD);
-    box(x, y + 72, 390, 340, 0x091729f8);
-    box(x + 3, y + 75, 384, 334, 0x1a314bfa);
-    text("Новая компания", x + 21, y + 91, 220, 36, 24, TEXT);
-    cell(rows.optJSONArray(0).optJSONObject(0), x + 22, y + 140, 346, 51, 0);
-    text("Логотип", x + 22, y + 199, 85, 30, 17, MUTED);
+    brand("СОЗДАНИЕ КОМПАНИИ");
+    float x = W * .065f, y = (H - 460) * .5f + 128;
+    float w = Math.min(442, W * .45f);
+    Look.glass(this, x, y, w, 311, UI_PAPER);
+    float inner = w - 32;
+    leftText("Новая компания", x + 16, y + 9, inner, 34, 23, UI_INK);
+    cell(rowItem(rows, 0, 0), x + 16, y + 53, inner, 42, TITLE_CELL);
+    leftText("Логотип", x + 16, y + 104, inner, 29, 15, UI_MUTED);
+    float logo = (inner - 4 * 6) / 5;
     for (int i = 0; i < 5; i++)
-      cell(rows.optJSONArray(1).optJSONObject(i), x + 22 + i * 70, y + 235, 65, 51, 0);
-    cell(rows.optJSONArray(2).optJSONObject(0), x + 22, y + 302, 346, 52, 0);
-    text("Январь 2005   ·   Капитал $85 000", x, y + 365, 390, 30, 16, MUTED);
+      cell(rowItem(rows, 1, i), x + 16 + i * (logo + 6), y + 135, logo, 43, TITLE_CELL);
+    cell(rowItem(rows, 2, 0), x + 16, y + 190, inner, 46, TITLE_CELL);
+    cell(rowItem(rows, 3, 0), x + 16, y + 244, inner, 35, TITLE_CELL);
+    text("Январь 2005 · Капитал $85 000", x + 16, y + 281, inner, 21, 14, UI_MUTED);
   }
-  void home(JSONArray rows) {
-    JSONArray r = rows.optJSONArray(0);
-    cell(r.optJSONObject(0), 18, 72, 166, 44, 1);
-    cell(r.optJSONObject(1), W - 225, 72, 207, 44, 1);
-    cell(r.optJSONObject(2), 18, H - 139, 310, 52, 0);
-    cell(r.optJSONObject(3), W * .34f - 25, H * .29f, 50, 50, 3);
-    cell(r.optJSONObject(4), W * .68f - 25, H * .33f, 50, 50, 3);
-    if (rows.length() > 1)
-      cell(rows.optJSONArray(1).optJSONObject(0), 193, 72, 270, 44, 1);
+  void front(JSONArray rows, JSONObject info) {
+    String kind = info == null ? "main" : info.optString("kind", "main");
+    String caption = kind.equals("settings") ? "НАСТРОЙКИ" : kind.equals("save") ? "СОХРАНЕНИЕ"
+        : kind.equals("reset") ? "НОВАЯ ИГРА" : "СТУДИЯ МИКРОКОНТРОЛЛЕРОВ";
+    brand(caption);
+    float x = W * .065f, y = (H - 460) * .5f + 124;
+    float w = Math.min(442, W * .45f);
+    int n = rows == null ? 0 : rows.length();
+    boolean hasSave = info != null && info.optBoolean("hasSave");
+    boolean showSummary = (hasSave && !kind.equals("settings")) || kind.equals("save");
+    float header = showSummary ? 56 : 14;
+    float rh = MathUtils.clamp((H - y - header - 34) / Math.max(1, n) - 7, 33, 44);
+    Look.glass(this, x, y, w, header + n * (rh + 7) + 8, UI_PAPER);
+    if (showSummary) {
+      leftText(hasSave ? info.optString("name") : "Нет сохранения", x + 16, y + 7, w - 32, 25, 20, UI_INK);
+      leftText(hasSave ? info.optString("detail") : "Прогресс сохраняется после начала игры",
+          x + 16, y + 30, w - 32, 19, 13, UI_MUTED);
+    }
+    for (int i = 0; i < n; i++) {
+      JSONArray row = rows.optJSONArray(i);
+      float yy = y + header + i * (rh + 7);
+      if (row != null) {
+        float cw = (w - 32 + 6) / Math.max(1, row.length());
+        for (int j = 0; j < row.length(); j++)
+          cell(row.optJSONObject(j), x + 16 + j * cw, yy, cw - 6, rh, TITLE_CELL);
+      } else {
+        JSONObject note = rows.optJSONObject(i);
+        if (note != null)
+          leftText(note.optString("note", note.optString("title")), x + 16, yy, w - 32, rh, 16, UI_MUTED);
+      }
+    }
+  }
+  void legacyHome(JSONArray rows) {
+    cell(rowItem(rows, 0, 0), 18, 72, 166, 44, HUD_CELL);
+    cell(rowItem(rows, 0, 1), W - 225, 72, 207, 44, TITLE_CELL);
+    cell(rowItem(rows, 0, 2), 18, H - 139, 310, 52, TITLE_CELL);
+    cell(rowItem(rows, 0, 3), W * .34f - 25, H * .29f, 50, 50, ROW_CELL);
+    cell(rowItem(rows, 0, 4), W * .68f - 25, H * .33f, 50, 50, ROW_CELL);
+    cell(rowItem(rows, 1, 0), 193, 72, 270, 44, HUD_CELL);
   }
   void workshopStrip(JSONArray rows, float top) {
-    rect(0, top, W, WORKSHOP_STRIP, BASE);
-    rect(0, top, W, 1, 0x385469ff);
-    if (rows == null)
-      return;
-    JSONArray actions = rows.optJSONArray(0), statuses = rows.optJSONArray(1);
-    if (actions == null)
-      return;
-    JSONObject research = statuses == null ? null : statuses.optJSONObject(0);
-    float skip = Math.min(210f, W * .24f), extra = research == null ? 0 : Math.min(250f, W * .28f);
-    float right = W - 16 - skip;
-    cell(actions.optJSONObject(2), 16, top + 6, right - extra - 24, 39, 0);
+    JSONObject research = rowItem(rows, 1, 0);
+    float width = W * .75f - 28;
+    float skip = Math.min(170f, width * .25f);
+    float extra = research == null ? 0 : Math.min(190f, width * .29f);
+    float right = 14 + width - skip;
+    float y = top + 4;
+    cell(rowItem(rows, 0, 2), 14, y, right - 14 - extra - 7, 33, TITLE_CELL);
     if (research != null)
-      cell(research, right - extra, top + 6, extra - 8, 39, 1);
-    cell(actions.optJSONObject(1), right, top + 6, skip, 39, 0);
+      cell(research, right - extra, y, extra - 7, 33, ROW_CELL);
+    cell(rowItem(rows, 0, 1), right, y, skip, 33, TITLE_CELL);
   }
-  void chart(JSONArray points, float x, float y, float w) {
-    double lo = Double.POSITIVE_INFINITY, hi = Double.NEGATIVE_INFINITY;
-    for (int j = 0; j < points.length(); j++) {
-      double n = points.optDouble(j, 0);
-      lo = Math.min(lo, n);
-      hi = Math.max(hi, n);
+  private void line(float x0, float y0, float x1, float y1, float size, int c) {
+    float dy = y0 - y1, dx = x1 - x0;
+    color(c);
+    batch.draw(solid, x0, H - y0, 0, size / 2, Vector2.len(dx, dy), size, 1, 1,
+        MathUtils.atan2(dy, dx) * MathUtils.radiansToDegrees, 0, 0, 1, 1, false, false);
+  }
+  private void plot(JSONArray points, float x, float y, float w, float h, int c) {
+    if (points == null || points.length() < 2 || h < 4)
+      return;
+    double lo = points.optDouble(0, 0), hi = lo;
+    for (int i = 1; i < points.length(); i++) {
+      double value = points.optDouble(i, 0);
+      lo = Math.min(value, lo);
+      hi = Math.max(value, hi);
     }
-    box(x, y, w, 103, INK);
-    float px = 0, py = 0;
-    for (int j = 0; j < points.length(); j++) {
-      float ax = x + 12 + (w - 24) * j / Math.max(1, points.length() - 1),
-            ay = H - y - 88
-          + 72 * (float) ((points.optDouble(j, 0) - lo) / Math.max(.000001, hi - lo));
-      if (j > 0) {
-        color(TEAL);
-        batch.draw(solid, px, py, 0, 1, Vector2.dst(px, py, ax, ay), 2, 1, 1,
-            MathUtils.atan2(ay - py, ax - px) * MathUtils.radiansToDegrees, 0, 0, 1, 1, false,
-            false);
-      }
-      px = ax;
-      py = ay;
+    float px = x, py = y + h;
+    for (int i = 0; i < points.length(); i++) {
+      float xx = x + w * i / (points.length() - 1);
+      float yy = y + h * (hi == lo ? .5f : (1f - (float)((points.optDouble(i, 0) - lo) / (hi - lo))));
+      if (i > 0)
+        line(px, py, xx, yy, 2f, c);
+      px = xx;
+      py = yy;
+    }
+    rect(px - 2, py - 2, 4, 4, c);
+  }
+  void salesRail(JSONArray sales, float top, float bottom) {
+    float x = W * .75f + 4, w = W - x - 14, y = top + 5;
+    Look.glass(this, x, y, w, bottom - y, 0xebf6ffdf);
+    leftText("ПРОДАЖИ", x + 12, y + 7, w - 24, 28, 19, UI_INK);
+    int total = sales == null ? 0 : sales.length();
+    leftText(total == 0 ? "Выпущенные модели" : "Чипы на рынке", x + 12, y + 32, w - 24, 23, 13, UI_MUTED);
+    if (total == 0) {
+      box(x + 8, y + 60, w - 16, 76, 0xf5fbffed);
+      leftText("Пока нет чипов", x + 16, y + 68, w - 32, 24, 16, UI_INK);
+      leftText("Выпусти первую модель", x + 16, y + 94, w - 32, 25, 13, UI_MUTED);
+      return;
+    }
+    float cardW = w - 16, cy = y + 58;
+    int shown = Math.min(total, Math.max(1, (int)((bottom - cy - 26) / 101)));
+    for (int i = 0; i < shown; i++) {
+      JSONObject item = sales.optJSONObject(i);
+      if (item == null)
+        continue;
+      float cx = x + 8;
+      Look.glass(this, cx, cy, cardW, 94, 0xf9fcffef);
+      hit(item, cx, cy, cardW, 94, false);
+      String name = item.optString("name", "MCU"), series = item.optString("series", "");
+      String price = item.optString("price", "");
+      if (item.opt("price") instanceof Number)
+        price = "$" + price;
+      leftText(name, cx + 9, cy + 4, cardW * .62f - 9, 23, 16, UI_INK);
+      text(price, cx + cardW * .65f, cy + 4, cardW * .35f - 5, 23, 15, UI_BLUE);
+      leftText(series, cx + 9, cy + 27, cardW - 18, 18, 12, UI_MUTED);
+      float cw = cardW - 18;
+      plot(item.optJSONArray("points"), cx + 10, cy + 48, cw - 4, 18, UI_TEAL);
+      leftText("Склад: " + item.optString("stock"), cx + 9, cy + 68, cw * .45f, 20, 12, UI_MUTED);
+      text("Продано: " + item.optString("units"), cx + cw * .46f + 9, cy + 68, cw * .54f, 20, 12, UI_MUTED);
+      cy += 101;
+    }
+    if (shown < total) {
+      JSONObject item = sales.optJSONObject(0);
+      text("Ещё " + (total - shown) + " · Рынок ›", x + 8, cy, w - 16, 24, 13, UI_BLUE);
+      hit(item, x + 8, cy, w - 16, 24, false);
     }
   }
-  void content(JSONArray rows) {
-    float w = Math.min(W - 40, 1100), x = (W - w) / 2, y = 68 - scroll;
-    boolean design = ui.optString("page").equals("design");
-    rect(0, 0, W, H, design ? 0x101f34ff : 0x09182af4);
-    for (int i = 0; i < rows.length(); i++) {
-      JSONArray r = rows.optJSONArray(i);
-      if (r != null) {
-        float cw = (w + 6) / Math.max(1, r.length());
-        float rowHeight = design ? 48 : 44;
-        if (y + rowHeight > HUD_HEIGHT && y < H - NAV_HEIGHT)
-          for (int j = 0; j < r.length(); j++)
-            cell(r.optJSONObject(j), x + j * cw, y, cw - 6, rowHeight, design ? DESIGN_CELL : 0);
-        y += rowHeight + 7;
-      } else {
-        JSONObject o = rows.optJSONObject(i);
-        if (o.has("plot")) {
-          if (y + 104 > 56 && y < H - 66)
-            chart(o.optJSONArray("plot"), x, y, w);
-          y += 112;
-        } else if (o.has("title")) {
-          if (design) {
-            box(x, y, w, 44, 0x1c344dff);
-            rect(x + 10, y + 10, 3, 24, TEAL);
+  void content(JSONArray rows, String page) {
+    float w = Math.min(W - 74, 1120), x = (W - w) / 2, y = HUD_HEIGHT + 12 - scroll;
+    boolean research = page.equals("research");
+    boolean design = page.equals("design");
+    batch.flush();
+    boolean clipping = ScissorStack.pushScissors(new Rectangle(0, NAV_HEIGHT * scale, W * scale,
+        (H - NAV_HEIGHT - HUD_HEIGHT) * scale));
+    try {
+      if (rows != null)
+        for (int i = 0; i < rows.length(); i++) {
+          JSONArray r = rows.optJSONArray(i);
+          if (r != null) {
+            JSONObject first = r.optJSONObject(0);
+            boolean branch = research && first != null && first.optString("a").equals("d-branch");
+            int cap = branch ? (W >= 1080 ? 5 : 4) : Math.max(1, r.length());
+            float h = branch ? 49 : design ? 46 : 44;
+            for (int offset = 0; offset < r.length(); offset += cap) {
+              int count = Math.min(cap, r.length() - offset);
+              float cw = (w + 8) / (branch ? cap : count);
+              if (y + h > HUD_HEIGHT && y < H - NAV_HEIGHT)
+                for (int j = 0; j < count; j++) {
+                  final int hitIndex = hits.size();
+                  JSONObject item = r.optJSONObject(offset + j);
+                  float cx = x + j * cw;
+                  cell(item, cx, y, cw - 8, h, branch ? TITLE_CELL : ROW_CELL);
+                  if (hits.size() > hitIndex) {
+                    hits.remove(hitIndex);
+                    hit(item, cx, y, cw - 8, h, true);
+                  }
+                }
+              y += h + 8;
+            }
+          } else {
+            JSONObject o = rows.optJSONObject(i);
+            if (o == null)
+              continue;
+            if (o.has("plot")) {
+              if (y + 99 > HUD_HEIGHT && y < H - NAV_HEIGHT) {
+                Look.glass(this, x, y, w, 99, UI_PAPER);
+                plot(o.optJSONArray("plot"), x + 14, y + 15, w - 28, 69, UI_TEAL);
+              }
+              y += 109;
+            } else if (o.has("title")) {
+              if (y + 45 > HUD_HEIGHT && y < H - NAV_HEIGHT) {
+                Look.glass(this, x, y, w, 45, 0xe1f2ffdb);
+                rect(x + 12, y + 10, 3, 25, UI_TEAL);
+                leftText(o.optString("title"), x + 23, y, w - 46, 45, 22, UI_INK);
+              }
+              y += 53;
+            } else {
+              float inner = 15;
+              font.getData().setScale(16 / 42f);
+              glyph.setText(font, o.optString("note"), new Color(UI_MUTED), w - 2 * inner, Align.left, true);
+              float textHeight = glyph.height;
+              if (y + textHeight + 19 > HUD_HEIGHT && y < H - NAV_HEIGHT) {
+                Look.glass(this, x, y, w, textHeight + 19, 0xf8fcffe2);
+                glyph.setText(font, o.optString("note"), new Color(UI_MUTED), w - 2 * inner, Align.left, true);
+                font.draw(batch, glyph, x + inner, H - y - 10);
+              }
+              y += textHeight + 24;
+            }
           }
-          text(o.optString("title"), x + (design ? 18 : 0), y, w - (design ? 36 : 0), 43, 21, TEAL);
-          y += design ? 51 : 45;
-        } else {
-          font.getData().setScale(17 / 42f);
-          float inner = design ? 18 : 11;
-          glyph.setText(font, o.optString("note"), new Color(design ? TEXT : MUTED), w - 2 * inner, Align.left, true);
-          if (design)
-            box(x, y + 1, w, glyph.height + 19, 0x192f47ff);
-          font.draw(batch, glyph, x + inner, H - y - 10);
-          y += glyph.height + 23;
         }
+      maxScroll = Math.max(0, y + scroll - H + NAV_HEIGHT + 6);
+      if (scroll > maxScroll) {
+        scroll = maxScroll;
+        Gdx.graphics.requestRendering();
+      }
+      if (maxScroll > 0) {
+        float track = H - HUD_HEIGHT - NAV_HEIGHT - 16;
+        float len = track * track / (track + maxScroll);
+        rect(W - 15, HUD_HEIGHT + 8 + (track - len) * scroll / maxScroll, 4, len, 0x6392b9da);
+      }
+    } finally {
+      if (clipping) {
+        batch.flush();
+        ScissorStack.popScissors();
       }
     }
-    maxScroll = Math.max(0, y + scroll - H + 76);
-    if (scroll > maxScroll) {
-      scroll = maxScroll;
-      Gdx.graphics.requestRendering();
-    }
-    if (maxScroll > 0) {
-      float track = H - 136, len = track * track / (track + maxScroll);
-      rect(W - 9, 62 + (track - len) * scroll / maxScroll, 4, len, TEAL);
-    }
+  }
+  private void drawDockItem(JSONObject item, float x, float y, float w, float h, int index) {
+    boolean on = item.optBoolean("on");
+    if (on)
+      box(x + 3, y + 1, w - 6, h - 2, 0xe1efffff);
+    float iconSize = 30, cx = x + w / 2;
+    box(cx - 18, y + 3, 36, 36, DOCK_COLORS[index % DOCK_COLORS.length]);
+    String k = item.optString("icon");
+    if (!k.isEmpty())
+      icon(k, cx - iconSize / 2, y + 6, iconSize);
+    text(item.optString("t"), x + 2, y + 42, w - 4, 17, 12, UI_INK);
+    if (on)
+      rect(cx - 10, y + h - 5, 20, 3, UI_BLUE);
   }
   void bars() {
-    rect(0, 0, W, 56, INK);
-    rect(0, H - 66, W, 66, INK);
     JSONArray hud = ui.optJSONArray("hud"), nav = ui.optJSONArray("nav");
-    float x = 5;
-    float[] widths = {W - 748, 154, 92, 87, 153, 50, 50, 50, 50, 52};
-    for (int i = 0; i < widths.length; i++) {
-      cell(hud.optJSONObject(i), x, 5, widths[i] - 4, 44, 1);
-      x += widths[i];
+    if (hud != null && hud.length() > 0) {
+      Look.glass(this, 8, 6, W - 16, 45, 0xf6fbffe9);
+      float x = 12, available = W - 24;
+      float[] units = {2.23f, 1.59f, .92f, .87f, 1.46f, .56f, .56f, .56f, .56f, .58f};
+      float sum = 0;
+      for (float unit : units) sum += unit;
+      for (int i = 0; i < hud.length(); i++) {
+        float width = available * (hud.length() == units.length ? units[i] / sum : 1f / hud.length());
+        cell(hud.optJSONObject(i), x, 8, width - 2, 41, HUD_CELL);
+        x += width;
+      }
     }
-    for (int i = 0; i < nav.length(); i++)
-      cell(nav.optJSONObject(i), i * W / 9, H - 66, W / 9 - 1, 66, 2);
+    if (nav == null || nav.length() == 0)
+      return;
+    float dw = Math.min(W - 28, 784), dx = (W - dw) / 2;
+    float y = H - NAV_HEIGHT + 6, dh = NAV_HEIGHT - 9;
+    Look.glass(this, dx, y, dw, dh, 0xf5faffec);
+    float slot = (dw - 12) / nav.length();
+    for (int i = 0; i < nav.length(); i++) {
+      JSONObject item = nav.optJSONObject(i);
+      if (item == null)
+        continue;
+      float x = dx + 6 + slot * i;
+      hit(item, x, y, slot, dh, false);
+      drawDockItem(item, x, y, slot, dh, i);
+    }
   }
   @Override
   public void render() {
@@ -349,32 +499,46 @@ final class Studio extends ApplicationAdapter {
     batch.begin();
     JSONArray rows = ui.optJSONArray("rows");
     String page = ui.optString("page");
+    JSONObject creator = page.equals("design") ? ui.optJSONObject("creator") : null;
+    JSONObject science = page.equals("research") ? ui.optJSONObject("science") : null;
     JSONObject workshop = page.equals("home") ? ui.optJSONObject("workshop") : null;
-    if (workshop == null) {
-      Texture bg = image(ui.optInt("office") == 0 ? "garage" : "office");
-      float f = Math.max(W / bg.getWidth(), H / bg.getHeight()), w = bg.getWidth() * f,
-            h = bg.getHeight() * f;
-      batch.setColor(Color.WHITE);
-      batch.draw(bg, (W - w) / 2, (H - h) / 2, w, h);
-    }
-    if (page.equals("title"))
+    if (creator != null) {
+      Creator.draw(this, creator);
+    } else if (science != null) {
+      maxScroll = 0;
+      Research.draw(this, science);
+    } else if (page.equals("title")) {
+      maxScroll = 0;
+      Look.backdrop(this, "title");
       start(rows);
-    else {
-      if (workshop != null) {
+    } else if (page.equals("front")) {
+      maxScroll = 0;
+      Look.backdrop(this, "title");
+      front(rows, ui.optJSONObject("front"));
+    } else if (page.equals("home")) {
+      maxScroll = 0;
+      Look.backdrop(this, "home");
+      if (workshop == null) {
+        legacyHome(rows);
+      } else {
         float stripTop = H - NAV_HEIGHT - WORKSHOP_STRIP;
         Workshop.draw(this, workshop, HUD_HEIGHT, stripTop);
+        salesRail(ui.optJSONArray("sales"), HUD_HEIGHT, stripTop + 39);
         workshopStrip(rows, stripTop);
-      } else if (page.equals("home"))
-        home(rows);
-      else
-        content(rows);
+      }
+      bars();
+    } else {
+      Look.backdrop(this, page.equals("research") ? "research"
+          : page.equals("menu") || page.equals("reset") ? "options" : "normal");
+      content(rows, page);
       bars();
     }
     if (toast > 0) {
       toast -= dt;
       float tw = Math.min(680, W - 100);
-      box((W - tw) / 2, 61, tw, 40, 0x071629f8);
-      text(message, (W - tw) / 2 + 10, 61, tw - 20, 40, 17, GOLD);
+      float ty = creator == null ? HUD_HEIGHT + 4 : H - 110;
+      Look.glass(this, (W - tw) / 2, ty, tw, 40, 0xffe9adfa);
+      text(message, (W - tw) / 2 + 10, ty, tw - 20, 40, 17, UI_INK);
     }
     batch.end();
     clock.removeCallbacks(redraw);
@@ -383,13 +547,16 @@ final class Studio extends ApplicationAdapter {
   }
   class Controls extends InputAdapter {
     float down, old;
-    boolean drag;
+    boolean drag, scrollable;
     Hit pressed;
     public boolean touchDown(int x, int y, int pointer, int button) {
       if (pointer != 0)
         return false;
       down = y / scale;
       old = scroll;
+      boolean creator = ui != null && ui.optString("page").equals("design") && ui.optJSONObject("creator") != null;
+      scrollable = creator ? Creator.canScroll(Studio.this, x / scale, down)
+          : down > HUD_HEIGHT && down < H - NAV_HEIGHT;
       drag = false;
       pressed = null;
       for (int i = hits.size() - 1; i >= 0; i--)
@@ -404,7 +571,7 @@ final class Studio extends ApplicationAdapter {
         return false;
       if (Math.abs(down - y / scale) > 9)
         drag = true;
-      if (drag && down > HUD_HEIGHT && down < H - NAV_HEIGHT) {
+      if (drag && scrollable) {
         scroll = MathUtils.clamp(old + down - y / scale, 0, maxScroll);
         Gdx.graphics.requestRendering();
       }
@@ -428,10 +595,17 @@ final class Studio extends ApplicationAdapter {
       if (k != Input.Keys.BACK || ui == null)
         return false;
       String p = ui.optString("page");
-      if (p.equals("title") || p.equals("menu") || p.equals("over"))
-        activity.runOnUiThread(() -> activity.moveTaskToBack(true));
-      else
+      if (p.equals("front")) {
+        JSONObject front = ui.optJSONObject("front");
+        if (front != null && !front.optString("kind", "main").equals("main"))
+          run("front", "");
+      } else if (p.equals("title") || p.equals("menu") || p.equals("over")) {
+        run("front", "");
+      } else if (p.equals("reset")) {
+        run("go", "menu");
+      } else {
         run("go", p.equals("home") ? "menu" : "home");
+      }
       return true;
     }
   }
@@ -445,6 +619,7 @@ final class Studio extends ApplicationAdapter {
     clock.removeCallbacks(redraw);
     if (tone != null)
       tone.release();
+    Look.dispose();
     js.close();
     batch.dispose();
     font.dispose();

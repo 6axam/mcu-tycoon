@@ -5,20 +5,21 @@ import org.json.JSONObject;
 
 /** Original, asset-free cutaway of the company's six work areas. */
 final class Workshop {
-  private static final int NIGHT = 0x091525ff;
-  private static final int WALL = 0x1c344dff;
-  private static final int WALL_ALT = 0x203954ff;
-  private static final int BEAM = 0x324b61ff;
-  private static final int EDGE = 0x52728dff;
-  private static final int FLOOR = 0x112438ff;
-  private static final int SHADOW = 0x071522ff;
-  private static final int METAL = 0x50758cff;
-  private static final int LIGHT = 0xf3f8ffff;
-  private static final int DIM = 0xb3c8ddff;
-  private static final int WOOD = 0xb47e54ff;
+  private static final int WALL_CREAM = 0xfbf2deff;
+  private static final int WALL_BLUE = 0xe8effdff;
+  private static final int WALL_PEACH = 0xf6e6d7ff;
+  private static final int BEAM = 0x7489a5ff;
+  private static final int EDGE = 0xa3b2caff;
+  private static final int FLOOR = 0xe4d4bdff;
+  private static final int SHADOW = 0x394f6bff;
+  private static final int METAL = 0x597b99ff;
+  private static final int LIGHT = 0xfffbf2ff;
+  private static final int INK = 0x243956ff;
+  private static final int DIM = 0x3f5873ff;
+  private static final int WOOD = 0xad7556ff;
   private static final int[] ACCENTS = {
-      0xaebaffff, 0x66e2cbff, 0xffcb76ff,
-      0x93c8f9ff, 0xf6ac8bff, 0xacdbbbff
+      0x939ae6ff, 0x6bc7b7ff, 0xf2b76aff,
+      0x7aa9deff, 0xedab88ff, 0x89bca3ff
   };
 
   private Workshop() {}
@@ -28,50 +29,63 @@ final class Workshop {
     JSONArray stations = workshop.optJSONArray("stations");
     if (stations == null || stations.length() == 0) return;
 
-    float w = studio.W, h = bottom - top;
-    studio.rect(0, top, w, h, NIGHT);
-
+    // Studio owns the full right quarter. Keep even the shadow steps left of its border.
+    float railX = studio.W * .75f, h = bottom - top;
+    float x = Math.min(29, Math.max(12, railX * .038f));
+    float gap = Math.min(22, Math.max(9, railX * .035f));
+    float width = railX - x - gap;
     int count = Math.min(6, stations.length());
-    int cols = Math.min(count, w >= 530 ? 3 : 2);
+    int cols = Math.min(count, width >= 420 ? 3 : 2);
     int rows = (count + cols - 1) / cols;
-    float margin = Math.min(26, w * .031f);
-    float head = Math.min(42, h * .14f);
-    float x = margin, y = top + head;
-    float width = w - margin * 2;
-    float cellW = width / cols;
-    float rowH = (bottom - y - 11) / rows;
-    if (cellW <= 28 || rowH <= 24) return;
+    float head = Math.min(38, h * .14f);
+    float y = top + head, end = bottom - 20;
+    float cellW = (width - 12) / cols;
+    float rowH = (end - y - 12) / rows;
+    if (cellW <= 42 || rowH <= 42) return;
 
-    studio.rect(x, top + head * .43f, 6, 6, Studio.TEAL);
-    studio.text(workshop.optString("title", "МАСТЕРСКАЯ"),
-        x + 17, top, Math.min(cellW - 20, 188), head - 4, 15, LIGHT);
-    studio.rect(x + Math.min(cellW, 218), top + head * .52f,
-        width - Math.min(cellW, 218), 1, BEAM);
+    studio.box(x, top + (head - 23) / 2, Math.min(width, 164), 23, 0xffffffac);
+    studio.rect(x + 8, top + (head - 6) / 2, 6, 6, 0x7789d9ff);
+    studio.text(workshop.optString("title", "МАСТЕРСКАЯ"), x + 19, top,
+        Math.min(width, 164) - 26, head, 12, INK);
+    if (width > 205) studio.rect(x + 175, top + head / 2, width - 175, 1, 0x8496c275);
+
+    // Broad periwinkle ground and cascading translucent contact shadows, no rail overlap.
+    studio.box(x - 6, end - 5, width + 12, 22, 0xa9b7e288);
+    studio.box(x - 3, end - 6, width + 10, 15, 0x7e8cb584);
+    studio.box(x + 2, y + 7, width + 4, end - y + 1, 0x61719f42);
+
+    studio.rect(x, y, width, end - y, 0x8094b2ff);
+    studio.rect(x + 2, y + 2, width - 4, end - y - 4, 0xb3c0d7ff);
+    studio.rect(x + 2, y + 2, width - 4, 2, 0xf2f6ffff);
+    studio.rect(x + 2, end - 7, width - 4, 5, 0x7187a6ff);
 
     for (int row = 0; row < rows; row++) {
-      float yy = y + row * rowH;
-      float labelH = Math.min(39, rowH * .35f);
-      float floorY = yy + rowH - labelH - 6;
-      studio.rect(x, yy, width, rowH - 3, FLOOR);
-      studio.rect(x, yy, width, 3, EDGE);
-      studio.rect(x, floorY, width, 3, EDGE);
-      studio.rect(x, floorY + 3, width, 3, SHADOW);
+      float yy = y + 6 + row * rowH;
+      float labelH = Math.min(30, rowH * .31f);
+      float floorY = yy + rowH - labelH - 4;
+      studio.rect(x + 6, yy, width - 12, rowH, 0xf4f2f5ff);
+      studio.rect(x + 6, floorY, width - 12, 3, FLOOR);
 
       for (int col = 0; col < cols; col++) {
         int i = row * cols + col;
-        if (i >= count) break;
+        float xx = x + 6 + col * cellW;
+        float roomH = floorY - yy - 2;
+        int wall = (row + col) % 3 == 2 ? WALL_PEACH
+            : (row + col) % 3 == 1 ? WALL_BLUE : WALL_CREAM;
+        studio.rect(xx, yy + 2, cellW, roomH, wall);
+        studio.rect(xx, yy + 2, cellW, 4, 0x8698bf31);
+        studio.rect(xx + 1, floorY - 8, cellW - 2, 8, 0x9c8b7630);
+
+        if (col > 0) {
+          studio.rect(xx - 2, yy + 1, 4, rowH - 3, EDGE);
+          studio.rect(xx - 2, yy + 1, 1, rowH - 3, 0xe4eaf6ff);
+        }
+        if (i >= count) continue;
         JSONObject station = stations.optJSONObject(i);
         if (station == null) continue;
-        float xx = x + col * cellW;
-        float roomH = floorY - yy - 3;
         int accent = ACCENTS[i];
-        studio.rect(xx + 2, yy + 3, cellW - 4, roomH, i % 2 == 0 ? WALL : WALL_ALT);
-        studio.rect(xx, yy + 3, 2, rowH - 6, BEAM);
-        studio.rect(xx + 2, floorY - 4, cellW - 4, 4, SHADOW);
-        for (int rail = 1; rail < 3; rail++)
-          studio.rect(xx + cellW * rail / 3, yy + 5, 1, Math.max(0, roomH - 9), 0x54758c55);
 
-        float scale = Math.min((cellW - 12) / 150, (roomH - 3) / 86);
+        float scale = Math.min((cellW - 11) / 140f, (roomH - 2) / 86f);
         if (scale > 0) {
           Art a = new Art(studio, xx + (cellW - 150 * scale) / 2,
               floorY - 86 * scale, scale, accent);
@@ -87,21 +101,23 @@ final class Workshop {
         }
         boolean action = !station.optString("a").isEmpty();
         if (action)
-          studio.hits.add(new Studio.Hit(station, xx + 2, yy + 3, cellW - 4, rowH - 6));
+          studio.hits.add(new Studio.Hit(station, xx + 2, yy + 2, cellW - 4, rowH - 4));
 
-        float ly = floorY + 6;
-        studio.rect(xx + 5, ly + 3, 2, Math.max(0, labelH - 7), accent);
+        float plaqueY = floorY + 4;
+        studio.box(xx + 12, plaqueY, cellW - 24, labelH - 2, 0xffffffe5);
+        studio.rect(xx + 17, plaqueY + 5, 3, labelH - 12, accent);
         String sub = station.optString("sub");
-        float nameH = sub.isEmpty() ? labelH - 3 : labelH * .55f;
-        studio.text(station.optString("t"), xx + 10, ly, cellW - 28, nameH,
-            Math.min(16, nameH * .81f), LIGHT);
+        float nameH = sub.isEmpty() ? labelH - 2 : labelH * .51f;
+        studio.text(station.optString("t"), xx + 23, plaqueY + 1, cellW - 46, nameH,
+            Math.min(14, nameH * .87f), INK);
         if (!sub.isEmpty())
-          studio.text(sub, xx + 10, ly + nameH, cellW - 28, labelH - nameH - 2,
-              Math.min(10, (labelH - nameH) * .75f), DIM);
+          studio.text(sub, xx + 23, plaqueY + nameH, cellW - 46, labelH - nameH - 2,
+              Math.min(11, (labelH - nameH) * .82f), DIM);
         if (action)
-          studio.text("›", xx + cellW - 17, ly, 12, labelH - 3, 16, accent);
+          studio.text("›", xx + cellW - 25, plaqueY, 10, labelH - 2, 14, INK);
       }
-      studio.rect(x + width - 2, yy + 3, 2, rowH - 6, BEAM);
+      studio.rect(x + 6, yy, width - 12, 2, EDGE);
+      studio.rect(x + 6, yy + rowH - 3, width - 12, 3, EDGE);
     }
   }
 
@@ -126,18 +142,21 @@ final class Workshop {
     void light() {
       r(67, 0, 2, 7, BEAM);
       r(83, 0, 2, 7, BEAM);
-      r(50, 6, 51, 3, SHADOW);
-      r(55, 9, 41, 2, LIGHT);
-      r(53, 11, 45, 4, 0xffffff14);
-      r(50, 15, 51, 6, 0xffffff0c);
-      r(44, 21, 63, 8, 0xffffff07);
-      r(14, 83, 122, 2, 0x071522a0);
+      r(47, 6, 57, 3, 0x9faec8ff);
+      r(52, 9, 47, 2, LIGHT);
+      r(50, 11, 51, 5, 0xfffff75a);
+      r(45, 16, 61, 7, 0xfffff745);
+      r(37, 23, 77, 9, 0xfffff72b);
+      r(10, 81, 130, 4, 0x4c5f7130);
+      r(20, 83, 110, 2, 0x4c5f7130);
     }
 
     void bench(int x0, int w, int y0, int top) {
       r(x0 + 4, y0 + 2, 5, 84 - y0, SHADOW);
       r(x0 + w - 9, y0 + 2, 5, 84 - y0, SHADOW);
       r(x0 + 7, y0 + 10, w - 14, 3, BEAM);
+      r(x0 + w - 26, y0 + 6, 19, 11, METAL);
+      r(x0 + w - 21, y0 + 9, 9, 1, LIGHT);
       r(x0, y0, w, 4, top);
       r(x0, y0 + 4, w, 2, SHADOW);
     }
@@ -151,6 +170,7 @@ final class Workshop {
     }
 
     void design() {
+      r(12, 32, 38, 27, 0xb8aa9841);
       r(17, 35, 26, 22, BEAM);
       r(20, 37, 20, 16, 0x174552ff);
       for (int i = 0; i < 3; i++) {
@@ -164,12 +184,23 @@ final class Workshop {
       r(113, 44, 17, 18, SHADOW);
       r(116, 47, 11, 3, EDGE);
       r(116, 55, 2, 2, accent);
+      r(122, 55, 2, 2, LIGHT);
+      r(5, 50, 14, 2, BEAM);
+      r(6, 43, 3, 7, METAL);
+      r(11, 46, 3, 4, WOOD);
       r(56, 64, 35, 3, METAL);
       for (int i = 0; i < 7; i++) r(58 + i * 4, 64, 2, 1, DIM);
       bench(19, 113, 68, WOOD);
     }
 
     void lab() {
+      r(23, 30, 104, 3, 0x99afcaff);
+      r(23, 33, 3, 6, 0xb7c6deff);
+      r(124, 33, 3, 6, 0xb7c6deff);
+      for (int i = 0; i < 4; i++) {
+        r(34 + i * 11, 25, 8, 5, i % 2 == 0 ? accent : METAL);
+        r(35 + i * 11, 25, 6, 1, LIGHT);
+      }
       r(32, 39, 55, 28, SHADOW);
       r(35, 41, 36, 21, 0x184d49ff);
       for (int i = 1; i < 4; i++) {
@@ -214,6 +245,11 @@ final class Workshop {
       for (int i = 0; i < 10; i++) r(29 + i * 9, 76, 4, 2, accent);
       r(59, 37, 3, 2, Studio.TEAL);
       r(101, 37, 3, 2, Studio.GOLD);
+      r(8, 56, 12, 23, BEAM);
+      r(10, 58, 7, 5, 0xd8e2edff);
+      r(11, 60, 2, 2, accent);
+      r(131, 64, 9, 15, 0xab7859ff);
+      r(131, 64, 9, 2, 0xddaf7fff);
     }
 
     void research() {
@@ -236,6 +272,9 @@ final class Workshop {
       r(102, 63, 16, 2, LIGHT);
       r(99, 65, 21, 3, accent);
       r(78, 60, 5, 8, 0x538a9eff);
+      r(125, 35, 13, 15, LIGHT);
+      r(127, 39, 9, 2, accent);
+      r(127, 44, 5, 1, EDGE);
       bench(22, 108, 68, WOOD);
     }
 
@@ -248,6 +287,10 @@ final class Workshop {
     }
 
     void market() {
+      r(72, 29, 62, 4, BEAM);
+      r(76, 33, 5, 4, EDGE);
+      r(125, 33, 5, 4, EDGE);
+      for (int i = 0; i < 3; i++) r(85 + i * 10, 24, 8, 5, 0xe4bd99ff);
       r(19, 28, 47, 54, SHADOW);
       r(21, 30, 43, 50, BEAM);
       carton(25, 35, 17, 15);
@@ -279,6 +322,8 @@ final class Workshop {
       r(22, 33, 20, 16, 0x294961ff);
       r(31, 35, 2, 12, EDGE);
       r(22, 40, 20, 1, EDGE);
+      r(21, 50, 22, 2, LIGHT);
+      r(21, 52, 22, 3, EDGE);
       display(56, 43, 24, 15);
       r(92, 62, 22, 3, LIGHT);
       r(94, 60, 15, 2, accent);

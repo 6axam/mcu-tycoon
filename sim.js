@@ -93,13 +93,16 @@ function advance(s) {
     notify(p.name + ' • на склад поступило ' + q.good + ' шт.');
   }
   s.queue = s.queue.filter((q) => q.end > s.day);
-  const prev = s.products.map((p) => p.stock);
+  const prev = s.products.map((p) => ({stock:p.stock, sold:p.sold || 0}));
   Market.tick(s);
   const units = s.market.shares[0];
   s.units += units;
   if (units) s.rep = Math.min(100, s.rep + Math.min(0.08, units * 0.00022));
   s.products.forEach((p, i) => {
-    if (prev[i] && !p.stock) notify(p.name + ' • склад пуст');
+    if (prev[i].stock && !p.stock) notify(p.name + ' • склад пуст');
+    const points = (p.salesDays ??= []);
+    points.push(Math.max(0, (p.sold || 0) - prev[i].sold));
+    if (points.length > 12) points.shift();
   });
   if (s.contract) {
     const c = s.contract;
