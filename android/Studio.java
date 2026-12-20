@@ -30,6 +30,8 @@ final class Studio extends ApplicationAdapter {
   String message = "";
   static final int INK = 0x0c1b30ff, BASE = 0x172d47ff, BTN = 0x294864ff, TEAL = 0x52ebd1ff,
                    GOLD = 0xffce60ff, TEXT = 0xf3f8ffff, MUTED = 0xbed3e9ff;
+  private static final int DESIGN_CELL = 4;
+  private static final float HUD_HEIGHT = 56f, NAV_HEIGHT = 66f, WORKSHOP_STRIP = 52f;
   static class Hit extends Rectangle {
     JSONObject item;
     Hit(JSONObject o, float x, float y, float w, float h) {
@@ -150,12 +152,36 @@ final class Studio extends ApplicationAdapter {
     font.draw(batch, glyph, x + (w - glyph.width) / 2, H - y - (h - glyph.height) / 2);
   }
   void cell(JSONObject o, float x, float y, float w, float h, int style) {
-    boolean on = o.optBoolean("on"), action = o.has("a");
+    if (o == null)
+      return;
+    boolean on = o.optBoolean("on"), action = o.has("a"), design = style == DESIGN_CELL;
     String k = o.optString("icon"), t = o.optString("t");
-    if (action)
-      hits.add(new Hit(o, x, y, w, h));
+    if (action) {
+      float hitTop = design ? Math.max(y, HUD_HEIGHT) : y;
+      float hitBottom = design ? Math.min(y + h, H - NAV_HEIGHT) : y + h;
+      if (hitBottom > hitTop)
+        hits.add(new Hit(o, x, hitTop, w, hitBottom - hitTop));
+    }
     int bg = on ? GOLD : style == 1 ? BASE : action ? BTN : 0x1a334eff;
     int fg = on ? INK : action ? TEXT : MUTED;
+    if (design) {
+      String command = o.optString("a");
+      boolean launch = command.equals("d-start"), step = command.equals("d-step");
+      bg = launch ? GOLD : on ? (step ? 0x17515bff : 0x9debdfff)
+          : step ? 0x223850ff : action ? 0x2d4e6fff : 0x1d324aff;
+      fg = launch || (on && !step) ? INK : on || action ? TEXT : MUTED;
+      box(x, y + 2, w, h, INK);
+      box(x, y, w, h, bg);
+      if (on && step)
+        rect(x + 9, y + 10, 3, h - 20, TEAL);
+      if (!k.isEmpty()) {
+        icon(k, x + 12, y + (h - 24) / 2, 24);
+        x += 34;
+        w -= 34;
+      }
+      text(t, x + 12, y, w - 24, h, launch ? 21 : step ? 17 : 18, fg);
+      return;
+    }
     if (style == 2) {
       rect(x, y, w, h, on ? BTN : BASE);
       if (on)
@@ -207,6 +233,22 @@ final class Studio extends ApplicationAdapter {
     if (rows.length() > 1)
       cell(rows.optJSONArray(1).optJSONObject(0), 193, 72, 270, 44, 1);
   }
+  void workshopStrip(JSONArray rows, float top) {
+    rect(0, top, W, WORKSHOP_STRIP, BASE);
+    rect(0, top, W, 1, 0x385469ff);
+    if (rows == null)
+      return;
+    JSONArray actions = rows.optJSONArray(0), statuses = rows.optJSONArray(1);
+    if (actions == null)
+      return;
+    JSONObject research = statuses == null ? null : statuses.optJSONObject(0);
+    float skip = Math.min(210f, W * .24f), extra = research == null ? 0 : Math.min(250f, W * .28f);
+    float right = W - 16 - skip;
+    cell(actions.optJSONObject(2), 16, top + 6, right - extra - 24, 39, 0);
+    if (research != null)
+      cell(research, right - extra, top + 6, extra - 8, 39, 1);
+    cell(actions.optJSONObject(1), right, top + 6, skip, 39, 0);
+  }
   void chart(JSONArray points, float x, float y, float w) {
     double lo = Double.POSITIVE_INFINITY, hi = Double.NEGATIVE_INFINITY;
     for (int j = 0; j < points.length(); j++) {
@@ -232,15 +274,17 @@ final class Studio extends ApplicationAdapter {
   }
   void content(JSONArray rows) {
     float w = Math.min(W - 40, 1100), x = (W - w) / 2, y = 68 - scroll;
-    rect(0, 0, W, H, 0x09182af4);
+    boolean design = ui.optString("page").equals("design");
+    rect(0, 0, W, H, design ? 0x101f34ff : 0x09182af4);
     for (int i = 0; i < rows.length(); i++) {
       JSONArray r = rows.optJSONArray(i);
       if (r != null) {
         float cw = (w + 6) / Math.max(1, r.length());
-        if (y + 44 > 56 && y < H - 66)
+        float rowHeight = design ? 48 : 44;
+        if (y + rowHeight > HUD_HEIGHT && y < H - NAV_HEIGHT)
           for (int j = 0; j < r.length(); j++)
-            cell(r.optJSONObject(j), x + j * cw, y, cw - 6, 44, 0);
-        y += 51;
+            cell(r.optJSONObject(j), x + j * cw, y, cw - 6, rowHeight, design ? DESIGN_CELL : 0);
+        y += rowHeight + 7;
       } else {
         JSONObject o = rows.optJSONObject(i);
         if (o.has("plot")) {
@@ -248,12 +292,19 @@ final class Studio extends ApplicationAdapter {
             chart(o.optJSONArray("plot"), x, y, w);
           y += 112;
         } else if (o.has("title")) {
-          text(o.optString("title"), x, y, w, 43, 21, TEAL);
-          y += 45;
+          if (design) {
+            box(x, y, w, 44, 0x1c344dff);
+            rect(x + 10, y + 10, 3, 24, TEAL);
+          }
+          text(o.optString("title"), x + (design ? 18 : 0), y, w - (design ? 36 : 0), 43, 21, TEAL);
+          y += design ? 51 : 45;
         } else {
           font.getData().setScale(17 / 42f);
-          glyph.setText(font, o.optString("note"), new Color(MUTED), w - 22, Align.left, true);
-          font.draw(batch, glyph, x + 11, H - y - 10);
+          float inner = design ? 18 : 11;
+          glyph.setText(font, o.optString("note"), new Color(design ? TEXT : MUTED), w - 2 * inner, Align.left, true);
+          if (design)
+            box(x, y + 1, w, glyph.height + 19, 0x192f47ff);
+          font.draw(batch, glyph, x + inner, H - y - 10);
           y += glyph.height + 23;
         }
       }
@@ -296,17 +347,24 @@ final class Studio extends ApplicationAdapter {
     }
     hits.clear();
     batch.begin();
-    Texture bg = image(ui.optInt("office") == 0 ? "garage" : "office");
-    float f = Math.max(W / bg.getWidth(), H / bg.getHeight()), w = bg.getWidth() * f,
-          h = bg.getHeight() * f;
-    batch.setColor(Color.WHITE);
-    batch.draw(bg, (W - w) / 2, (H - h) / 2, w, h);
     JSONArray rows = ui.optJSONArray("rows");
     String page = ui.optString("page");
+    JSONObject workshop = page.equals("home") ? ui.optJSONObject("workshop") : null;
+    if (workshop == null) {
+      Texture bg = image(ui.optInt("office") == 0 ? "garage" : "office");
+      float f = Math.max(W / bg.getWidth(), H / bg.getHeight()), w = bg.getWidth() * f,
+            h = bg.getHeight() * f;
+      batch.setColor(Color.WHITE);
+      batch.draw(bg, (W - w) / 2, (H - h) / 2, w, h);
+    }
     if (page.equals("title"))
       start(rows);
     else {
-      if (page.equals("home"))
+      if (workshop != null) {
+        float stripTop = H - NAV_HEIGHT - WORKSHOP_STRIP;
+        Workshop.draw(this, workshop, HUD_HEIGHT, stripTop);
+        workshopStrip(rows, stripTop);
+      } else if (page.equals("home"))
         home(rows);
       else
         content(rows);
@@ -346,8 +404,10 @@ final class Studio extends ApplicationAdapter {
         return false;
       if (Math.abs(down - y / scale) > 9)
         drag = true;
-      if (drag && down > 56 && down < H - 66)
+      if (drag && down > HUD_HEIGHT && down < H - NAV_HEIGHT) {
         scroll = MathUtils.clamp(old + down - y / scale, 0, maxScroll);
+        Gdx.graphics.requestRendering();
+      }
       return true;
     }
     public boolean touchUp(int x, int y, int pointer, int button) {

@@ -145,6 +145,22 @@ function act(a, v) {
   else if (a.startsWith('l-')) Lab.action(s, a, v);
   else manage(s, a, v);
 }
+function workshop(s) {
+  const p = s.products.at(-1);
+  const eta = s.queue.reduce((next, order) => Math.min(next, order.end), Infinity);
+  const days = (end) => Math.max(0, end - s.day) + ' дн.';
+  const station = (v, sub) => ({ t: pages[v], a: 'go', v, icon: v, sub });
+  return {
+    stations: [
+      station('design', s.development ? 'В работе · ' + days(s.development.end) : p ? 'Новая модель' : 'Первый чип'),
+      station('lab', !p ? 'Нет чипов' : p.lab?.job ? 'В работе · ' + days(p.lab.job.end) : p.sdk ? 'SDK готов' : 'Нужен SDK'),
+      station('factory', Number.isFinite(eta) ? 'Поставка · ' + days(eta) : p ? 'Заказ партий' : 'Нет чипов'),
+      station('research', s.research ? 'В работе · ' + days(s.research.end) : 'Очки: ' + Math.floor(s.rp)),
+      station('market', p ? 'Продано за день: ' + (s.market?.shares?.[0] ?? 0) : 'Анализ рынка'),
+      station('company', s.negative ? 'Риск банкротства' : 'Команда: ' + (s.staff.length + 1)),
+    ],
+  };
+}
 function screen() {
   if (s.over) {
     title('Банкротство');
@@ -245,6 +261,7 @@ function run(a, v) {
     out.nav = Object.keys(pages).map((k) => b(pages[k], 'go', k, k === page, k));
     screen();
     if (s.over) out.page = 'over';
+    else if (page === 'home') out.workshop = workshop(s);
   }
   out.message = message;
   return JSON.stringify(out);

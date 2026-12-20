@@ -129,7 +129,7 @@ const Design = (() => {
     while (n < 5 && (s.tech || []).includes(key + (n + 1))) n++;
     return n;
   }
-  const steps = ['Паспорт', 'Ядро', 'Периферия', 'Корпус', 'Проверка'];
+  const steps = ['Паспорт', 'Платформа', 'Память и I/O', 'Корпус и QA', 'Сводка'];
   function base(s) {
     return {
       name: 'MC-' + String((s.products?.length || 0) + 1).padStart(2, '0'),
@@ -170,6 +170,7 @@ const Design = (() => {
   }
   const bitsFor = (a) => (a === '8-бит' ? 8 : a === '16-бит' ? 16 : 32);
   const round = (n, d = 0) => Number(n.toFixed(d));
+  const launchPrice = (t) => Math.max(5, round(t.cost * 2.4, 2));
   function estimate(s, x, parent = null) {
     const mem = effect(s, 'memory'),
       eda = effect(s, 'eda'),
@@ -413,7 +414,7 @@ const Design = (() => {
         parent: d.parent,
         stock: 0,
         sold: 0,
-        price: Math.max(5, round(d.stats.cost * 2.4, 2)),
+        price: launchPrice(d.stats),
         release: s.day,
         sdk: 0,
         docs: 0,
@@ -445,28 +446,39 @@ const Design = (() => {
     go('design');
   }
   const groups = [
-    ['name', 'series'],
-    ['arch', 'cores', 'mhz', 'nm', 'sram', 'flash', 'cache'],
+    [['Идентификация продукта', 'name', 'series']],
     [
-      'gpio',
-      'adc',
-      'dac',
-      'pwm',
-      'timers',
-      'dma',
-      'uart',
-      'spi',
-      'i2c',
-      'can',
-      'usb',
-      'ethernet',
-      'wifi',
-      'bt',
-      'zigbee',
+      ['Вычислительная платформа', 'arch', 'cores', 'mhz', 'nm'],
+      ['Питание', 'energy', 'sleep'],
     ],
-    ['energy', 'sleep', 'pkg', 'pins', 'temp', 'testing'],
+    [
+      ['Память', 'sram', 'flash', 'cache'],
+      ['Сигналы и управление', 'gpio', 'adc', 'dac', 'pwm', 'timers', 'dma'],
+      ['Проводные интерфейсы', 'uart', 'spi', 'i2c', 'can', 'usb', 'ethernet'],
+      ['Радиоинтерфейсы', 'wifi', 'bt', 'zigbee'],
+    ],
+    [
+      ['Корпус и выводы', 'pkg', 'pins'],
+      ['Рабочая среда и контроль', 'temp', 'testing'],
+    ],
     [],
   ];
+  const stepTips = [
+    'Название отличает чип, серия объединяет модели и ревизии.',
+    'Ядро и техпроцесс задают производительность. Профиль мощности влияет на расход энергии.',
+    'Выбери память и нужные интерфейсы. Дополнительные блоки увеличивают площадь кристалла.',
+    'Сверь число выводов с GPIO и выбери уровень испытаний.',
+    'Сверь характеристики и бюджет перед запуском разработки.',
+  ];
+
+  function reviewIssue(s, x, t) {
+    const msg = fault(x);
+    if (msg) return { msg, step: !x.name.trim() || !x.series.trim() ? 0 : 3 };
+    if (s.products.some((p) => p.name === x.name.trim() && p.series === x.series.trim()))
+      return { msg: 'В этой серии уже есть чип с таким названием.', step: 0 };
+    if (s.cash < t.budget) return { msg: 'Не хватает средств на разработку.', step: null };
+    return null;
+  }
 
   function stats(t) {
     row(
@@ -493,23 +505,31 @@ const Design = (() => {
     );
   }
   function field(s, x, key) {
-    if (key === 'name' || key === 'series') {
-      row(input(key === 'name' ? 'Название' : 'Серия', x[key], 'd-edit-' + key));
-      return;
-    }
     const values = options(s, key);
-    const index = values.indexOf(x[key]);
     const value = String(names(key, x[key]));
     if (values.length === 1) {
       row(labels[key], value);
       return;
     }
-    const choice = (delta, label) => {
-      const next = values[(index + delta + values.length) % values.length];
-      return b(label, 'd-set-' + key, String(next));
-    };
-    row(labels[key], choice(-1, 'Пред.'), value, choice(1, 'След.'));
+    const choice = (v) => b(String(names(key, v)), 'd-set-' + key, String(v), v === x[key]);
+    if (values.length <= 3) {
+      row(labels[key], ...values.map(choice));
+      return;
+    }
+    note(labels[key] + ' · ' + value);
+    for (let i = 0; i < values.length; i += 4) row(...values.slice(i, i + 4).map(choice));
   }
+
+  function summary(x, t) {
+    title('Спецификация');
+    note(x.arch + ' · ' + x.cores + ' × ' + x.mhz + ' МГц · ' + x.nm + ' нм');
+    row('SRAM · ' + x.sram + ' КБ', 'Flash · ' + x.flash + ' КБ', 'Кеш · ' + x.cache + ' КБ');
+    row(x.pkg + '-' + x.pins, x.gpio + ' GPIO', x.temp);
+    note('Сон: ' + x.sleep + ' · ' + t.sleep + ' мВт. Испытания: ' + names('testing', x.testing) + '.');
+    title('Прогноз характеристик');
+    stats(t);
+  }
+
   function design(s) {
     if (s.development) {
       const job = s.development;
@@ -522,46 +542,70 @@ const Design = (() => {
     }
     const d = draft(s),
       x = d.spec,
-      step = d.step,
-      t = estimate(s, x, d.parent);
-    title(d.parent != null ? 'Ревизия MCU' : 'Разработка MCU');
+      step = steps[d.step] ? Number(d.step) : 0;
+    const t = estimate(s, x, d.parent);
+    const parent = s.products.find((p) => p.id === d.parent);
     const last = s.products.find((p) => p.id === s.lastDesign);
-    if (last) row(b('На фабрику · ' + last.name, 'd-factory'));
-    row(...steps.map((label, i) => b(label, 'd-step', String(i), i === step)));
-    for (const key of groups[step]) field(s, x, key);
-    if (step === 4) {
-      title(x.name + ' · ' + x.series);
-      note(
-        x.arch +
-          ' · ' +
-          x.cores +
-          ' × ' +
-          x.mhz +
-          ' МГц · ' +
-          x.nm +
-          ' нм · ' +
-          x.pkg +
-          '-' +
-          x.pins,
-      );
-      row(
-        'SRAM / Flash · ' + x.sram + ' / ' + x.flash + ' КБ',
-        'Сон · ' + t.sleep + ' мВт',
-        'Сложность · ' + t.complexity,
-      );
-    }
-    stats(t);
-    row('Срок разработки · ' + t.days + ' дн.', 'Бюджет · ' + money(t.budget));
-    if (step === 4) {
-      const issue = fault(x) || (s.cash < t.budget ? 'Не хватает средств на разработку.' : '');
-      if (issue) note(issue);
-    }
+    const reviewing = step === steps.length - 1;
+    title(
+      (d.parent != null ? 'Ревизия MCU' : 'Новый MCU') +
+        ' · ' +
+        (step + 1) +
+        '/' +
+        steps.length +
+        ' · ' +
+        steps[step],
+    );
+    const stageLabels = ['Паспорт', 'Платформа', 'Память / I/O', 'Корпус', 'Сводка'];
+    row(...stageLabels.map((label, i) => b(i + 1 + '. ' + label, 'd-step', String(i), i === step)));
     const navigation = [];
     if (step > 0) navigation.push(b('Назад', 'd-step', String(step - 1)));
-    navigation.push(
-      step < 4 ? b('Далее', 'd-step', String(step + 1)) : b('Начать разработку', 'd-start'),
-    );
-    row(...navigation);
+    if (!reviewing) navigation.push(b('Далее', 'd-step', String(step + 1), true));
+    const economics = () =>
+      row(
+        money(t.budget) + ' разработка',
+        t.days + ' дн.',
+        '$' + launchPrice(t).toFixed(2) + ' / шт. старт',
+      );
+    if (reviewing) {
+      note(
+        (x.name.trim() || 'Без названия') +
+          ' · ' +
+          (x.series.trim() || 'Без серии') +
+          (parent ? ' · на базе ' + parent.name : ''),
+      );
+      economics();
+      const issue = reviewIssue(s, x, t);
+      if (issue) {
+        note(issue.msg);
+        if (issue.step == null) row(b('В офис', 'go', 'home'));
+        else row(b('Исправить: ' + steps[issue.step], 'd-step', String(issue.step)));
+      } else {
+        row(b('Начать разработку', 'd-start', '', true));
+        note('После запуска редактирование закрывается до завершения разработки.');
+      }
+      row(...navigation);
+      summary(x, t);
+      row('План выпуска · ' + dateLabel(s.day + t.days), 'Сложность · ' + t.complexity);
+    } else if (step === 0) {
+      const identity = groups[0][0].slice(1);
+      row(...identity.map((key) => input(key === 'name' ? 'Название' : 'Серия', x[key], 'd-edit-' + key)));
+      row(...navigation);
+      economics();
+      if (parent) note('На базе ' + parent.name);
+      note(stepTips[step]);
+    } else {
+      economics();
+      row(...navigation);
+      for (const [heading, ...keys] of groups[step]) {
+        title(heading);
+        for (const key of keys) field(s, x, key);
+      }
+      row(t.perf + ' MIPS', t.power + ' мВт', t.reliability + '% надёжность');
+      note(stepTips[step]);
+      row(...navigation);
+    }
+    if (last) row(b('На фабрику · ' + last.name, 'd-factory'));
   }
   function research(s) {
     const current = branches[s.researchBranch] ? s.researchBranch : 'arch';
